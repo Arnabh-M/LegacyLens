@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<title>LegacyLens · Phase 3 mockups (static, not the app)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+:root,[data-theme=dark]{--canvas:#0A0E16;--surface:#111723;--raised:#1A2232;--border:#2A3550;--text:#E8ECF4;--muted:#A9B4C9;--accent:#FF7A1A;--accent-ink:#1A0D02;--info:#5AB0FF;--ok:#3DDC97;--warn:#FFC24B;--danger:#FF6B6B;--grid:rgba(90,176,255,.05);--glow:.55}
+[data-theme=light]{--canvas:#F4F6FA;--surface:#FFFFFF;--raised:#EEF1F7;--border:#CDD5E3;--text:#111827;--muted:#4A5568;--accent:#C2500A;--accent-ink:#fff;--info:#1F6FD1;--ok:#137A52;--warn:#9A6100;--danger:#C53030;--grid:rgba(31,111,209,.06);--glow:.18}
+*{box-sizing:border-box;margin:0}
+body{font-family:Inter,system-ui,sans-serif;background:var(--canvas);color:var(--text);font-size:14px}
+.mono{font-family:'JetBrains Mono',monospace}
+.screen{width:1440px;height:900px;position:relative;overflow:hidden;display:none}
+.screen.on{display:block}
+.bg{position:absolute;inset:0;background:radial-gradient(1000px 600px at 70% 30%,rgba(255,122,26,.08),transparent 60%),radial-gradient(800px 600px at 20% 80%,rgba(90,176,255,.08),transparent 60%),linear-gradient(var(--grid) 1px,transparent 1px) 0 0/32px 32px,linear-gradient(90deg,var(--grid) 1px,transparent 1px) 0 0/32px 32px}
+.logo{display:flex;align-items:center;gap:10px}
+.word{font-weight:700;font-size:19px;letter-spacing:-.02em}.word span{font-weight:400;color:var(--muted)}
+.tag{font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:14px;box-shadow:0 20px 60px rgba(0,0,0,.35)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:40px;padding:0 18px;border-radius:10px;font-weight:600;border:1px solid var(--border);background:var(--raised);color:var(--text)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.field{display:block;margin-bottom:12px}.field b{display:block;font-size:12px;font-weight:500;color:var(--muted);margin-bottom:6px}
+.input{height:40px;border-radius:10px;border:1px solid var(--border);background:var(--raised);display:flex;align-items:center;padding:0 12px;color:var(--text)}
+.chip{display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 9px;border-radius:99px;font-size:12px;border:1px solid var(--border);background:var(--raised);color:var(--text)}
+.tech{font-size:10.5px;padding:1px 6px;border-radius:5px;border:1px solid var(--border);color:var(--muted);font-family:'JetBrains Mono',monospace}
+.dot{width:10px;height:10px;border-radius:50%}
+.topbar{position:absolute;left:0;right:0;top:0;height:60px;background:var(--surface);border-bottom:1px solid var(--border);display:flex;align-items:center;padding:0 18px;gap:18px;z-index:3}
+.search{flex:0 0 460px;height:38px;border-radius:10px;background:var(--raised);border:1px solid var(--border);display:flex;align-items:center;gap:10px;padding:0 12px;color:var(--muted)}
+.kbd{font-family:'JetBrains Mono';font-size:11px;padding:1px 6px;border:1px solid var(--border);border-radius:5px;color:var(--muted)}
+.crumbs{position:absolute;top:60px;left:0;right:0;height:40px;display:flex;align-items:center;gap:8px;padding:0 18px;border-bottom:1px solid var(--border);background:color-mix(in srgb,var(--surface) 70%,transparent);font-size:13px;color:var(--muted);z-index:2}
+.crumbs .cur{color:var(--text);font-weight:600}
+.rail{position:absolute;top:116px;left:16px;width:248px;padding:14px;z-index:2}
+.rail h4{font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin:4px 0 10px;font-weight:600}
+.leg{display:flex;align-items:center;gap:10px;padding:5px 0;font-size:13px}
+.leg small{margin-left:auto}
+.panel{position:absolute;top:116px;right:16px;width:384px;bottom:16px;padding:18px;z-index:2;overflow:hidden}
+.panel h2{font-size:22px;letter-spacing:-.01em}
+.sect{font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin:16px 0 8px;font-weight:600}
+.bar{height:6px;border-radius:3px;background:var(--raised);overflow:hidden}.bar i{display:block;height:100%;background:var(--accent)}
+.row{display:flex;justify-content:space-between;align-items:center;font-size:13px;padding:4px 0}
+.lenses{position:absolute;left:50%;transform:translateX(-50%);bottom:18px;display:flex;gap:4px;padding:5px;border-radius:12px;z-index:2}
+.lenses span{padding:7px 14px;border-radius:8px;font-size:13px;color:var(--muted)}
+.lenses span.on{background:var(--raised);color:var(--text);font-weight:600}
+svg text{font-family:Inter}
+.lbl{paint-order:stroke;stroke:var(--canvas);stroke-width:4px;fill:var(--text);font-size:13px;font-weight:600}
+.lbl2{paint-order:stroke;stroke:var(--canvas);stroke-width:4px;fill:var(--muted);font-size:11px}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute"><defs>
+ <linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FF7A1A"/><stop offset="1" stop-color="#5AB0FF"/></linearGradient>
+ <symbol id="mark" viewBox="0 0 40 40">
+  <circle cx="17" cy="17" r="13" fill="none" stroke="url(#lg)" stroke-width="3.2"/>
+  <path d="M26.5 26.5 L36 36" stroke="url(#lg)" stroke-width="4" stroke-linecap="round"/>
+  <path d="M11 20 L17 11 L23 19 M17 11 L17 22" stroke="currentColor" stroke-width="1.6" fill="none" opacity=".85"/>
+  <circle cx="17" cy="11" r="2.6" fill="#FF7A1A"/><circle cx="11" cy="20" r="2.2" fill="#5AB0FF"/><circle cx="23" cy="19" r="2.2" fill="#5AB0FF"/><circle cx="17" cy="22.5" r="1.8" fill="currentColor"/>
+ </symbol>
+ <filter id="glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="8"/></filter>
+</defs></svg>
+
+<!-- 1. CONNECT -->
+<section class="screen" id="connect"><div class="bg"></div>
+ <div style="position:absolute;left:96px;top:120px;width:520px">
+  <div class="logo"><svg width="48" height="48" style="color:var(--text)"><use href="#mark"/></svg><div><div class="word" style="font-size:28px">Legacy<span>Lens</span></div><div class="tag">COBOL knowledge graph explorer</div></div></div>
+  <h1 style="font-size:44px;line-height:1.1;letter-spacing:-.03em;margin:48px 0 18px">See inside your legacy<br>system <span style="background:linear-gradient(90deg,#FF7A1A,#5AB0FF);-webkit-background-clip:text;color:transparent">before you change it.</span></h1>
+  <p style="color:var(--muted);font-size:16px;line-height:1.6;max-width:460px">LegacyLens turns COBOL programs, copybooks, DB2 tables and batch jobs into a live Neo4j knowledge graph, so you can trace dependencies, measure change risk and understand code nobody remembers writing.</p>
+  <div style="display:flex;gap:28px;margin-top:40px">
+   <div><div style="font-size:26px;font-weight:700">3,549</div><div class="tag">nodes</div></div>
+   <div><div style="font-size:26px;font-weight:700">9,390</div><div class="tag">relationships</div></div>
+   <div><div style="font-size:26px;font-weight:700">297</div><div class="tag">COBOL programs</div></div>
+  </div>
+ </div>
+ <div class="card" style="position:absolute;right:120px;top:110px;width:460px;padding:30px">
+  <div style="font-size:20px;font-weight:700">Connect to a graph</div>
+  <div style="color:var(--muted);margin:6px 0 22px">Start with the demo bank, or point at your own Neo4j.</div>
+  <div class="btn primary" style="width:100%;height:48px;font-size:15px">▶ Use the demo database <span style="opacity:.75;font-weight:500">· synthetic bank</span></div>
+  <div style="display:flex;align-items:center;gap:12px;color:var(--muted);font-size:12px;margin:22px 0"><hr style="flex:1;border:0;border-top:1px solid var(--border)">or connect to your own<hr style="flex:1;border:0;border-top:1px solid var(--border)"></div>
+  <label class="field"><b>Connection URI <span class="tech">bolt:// · neo4j://</span></b><div class="input mono">neo4j://localhost:7687</div></label>
+  <div style="display:flex;gap:12px"><label class="field" style="flex:1"><b>User</b><div class="input">neo4j</div></label><label class="field" style="flex:1"><b>Database</b><div class="input">neo4j</div></label></div>
+  <label class="field"><b>Password</b><div class="input">••••••••••</div></label>
+  <div class="btn" style="width:100%">Test connection</div>
+  <div style="margin-top:16px;padding:12px;border-radius:10px;border:1px solid color-mix(in srgb,var(--ok) 45%,transparent);background:color-mix(in srgb,var(--ok) 10%,transparent);font-size:13px">
+   <b style="color:var(--ok)">● Connected</b> · 3,549 nodes · 15 relationship types · GDS 2.13 <span class="tech">Louvain</span></div>
+  <div style="color:var(--muted);font-size:12px;margin-top:14px">🔒 Your password stays on the server and is never stored in the browser.</div>
+ </div>
+</section>
+
+<!-- 2. ROLE -->
+<section class="screen" id="role"><div class="bg"></div>
+ <div style="position:absolute;top:36px;left:40px" class="logo"><svg width="34" height="34" style="color:var(--text)"><use href="#mark"/></svg><div class="word">Legacy<span>Lens</span></div></div>
+ <div style="text-align:center;margin-top:150px"><div class="tag">Step 2 of 2</div><h1 style="font-size:34px;letter-spacing:-.02em;margin:10px 0">How will you use LegacyLens today?</h1><p style="color:var(--muted);font-size:15px">This sets your starting view and how technical the wording is. You can switch any time.</p></div>
+ <div style="display:flex;gap:22px;justify-content:center;margin-top:48px">
+  <div class="card" style="width:340px;padding:26px"><div style="font-size:30px">📊</div><div style="font-size:18px;font-weight:700;margin:12px 0 6px">Business analyst</div><p style="color:var(--muted);line-height:1.55">Which business rules and processes live where, and what a change would affect.</p><div style="margin-top:16px;display:flex;gap:6px;flex-wrap:wrap"><span class="chip">Business areas</span><span class="chip">Rules</span><span class="chip">Jobs</span></div></div>
+  <div class="card" style="width:340px;padding:26px;border:2px solid var(--accent);box-shadow:0 0 0 6px color-mix(in srgb,var(--accent) 15%,transparent),0 20px 60px rgba(0,0,0,.35)"><div style="font-size:30px">🧭</div><div style="font-size:18px;font-weight:700;margin:12px 0 6px">Architect</div><p style="color:var(--muted);line-height:1.55">Module dependencies, coupling, community clusters and the riskiest hotspots.</p><div style="margin-top:16px;display:flex;gap:6px;flex-wrap:wrap"><span class="chip">DEPENDS_ON</span><span class="chip">Risk score</span><span class="chip">Louvain</span></div></div>
+  <div class="card" style="width:340px;padding:26px"><div style="font-size:30px">⌨️</div><div style="font-size:18px;font-weight:700;margin:12px 0 6px">Developer</div><p style="color:var(--muted);line-height:1.55">Exact COBOL names: paragraphs, PERFORM/CALL chains, copybook fields and DB2 columns.</p><div style="margin-top:16px;display:flex;gap:6px;flex-wrap:wrap"><span class="chip mono">PIC 9(10)</span><span class="chip">CALL graph</span><span class="chip">Cypher</span></div></div>
+ </div>
+ <div style="text-align:center;margin-top:40px"><span class="btn primary" style="width:220px">Continue as Architect →</span></div>
+</section>
+
+<!-- 3. WORKSPACE -->
+<section class="screen" id="workspace"><div class="bg"></div>
+ <div class="topbar">
+  <div class="logo"><svg width="30" height="30" style="color:var(--text)"><use href="#mark"/></svg><div class="word" style="font-size:17px">Legacy<span>Lens</span></div></div>
+  <div class="search">⌕ <span>Search programs, fields, tables, jobs…</span><span style="margin-left:auto" class="kbd">/</span></div>
+  <div class="search" style="flex:1;opacity:.6">✦ <span style="white-space:nowrap;overflow:hidden">Ask: “what breaks if I change CUST-ACCT-NO?”</span><span style="margin-left:auto" class="tech">soon</span></div>
+  <span class="chip">🧭 Architect ▾</span><span class="chip"><i class="dot" style="background:var(--ok)"></i>Demo bank</span><span class="chip" title="theme">☾</span>
+ </div>
+ <div class="crumbs">System <span>›</span> Accounts <span class="tech">Domain</span> <span>›</span> ACCOUNTS-CORE <span class="tech">Module</span> <span>›</span> <span class="cur mono">ACCTUPD</span> <span class="tech">Program</span><span style="margin-left:auto">38 of 150 nodes on screen</span></div>
+
+ <svg width="1440" height="900" style="position:absolute;inset:0">
+  <!-- compound: Accounts domain -->
+  <rect x="330" y="160" width="640" height="560" rx="40" fill="rgba(255,122,26,.05)" stroke="#FF7A1A" stroke-opacity=".45" stroke-dasharray="2 0"/>
+  <text x="356" y="194" class="lbl" style="fill:#FFB27A">Accounts</text><text x="440" y="194" class="lbl2">Business area · Domain</text>
+  <rect x="380" y="230" width="430" height="420" rx="28" fill="rgba(230,159,0,.06)" stroke="#E6A23C" stroke-opacity=".5"/>
+  <text x="402" y="260" class="lbl" style="fill:#F3C27A">ACCOUNTS-CORE</text><text x="530" y="260" class="lbl2">Program group · Module</text>
+  <!-- edges -->
+  <g stroke-width="1.6" fill="none">
+   <path d="M480 340 L600 440" stroke="#7B8AA8"/><path d="M700 330 L600 440" stroke="#7B8AA8"/><path d="M500 560 L600 440" stroke="#7B8AA8"/>
+   <path d="M600 440 L720 560" stroke="#7B8AA8"/><path d="M600 440 L740 430" stroke="#7B8AA8" stroke-dasharray="6 5"/>
+   <path d="M720 560 L1080 600" stroke="#5AB0FF" stroke-opacity=".7"/><path d="M600 440 L1080 470" stroke="#5AB0FF" stroke-opacity=".7"/>
+   <path d="M600 440 L1080 330" stroke="#FF6B6B" stroke-dasharray="2 5" stroke-width="2"/>
+   <path d="M180 470 L330 450" stroke="#B48CFF" stroke-dasharray="6 5"/>
+   <path d="M260 300 L330 330" stroke="#3DDC97" stroke-opacity=".7"/>
+  </g>
+  <!-- programs -->
+  <g>
+   <circle cx="600" cy="440" r="44" fill="#FF7A1A" opacity=".55" filter="url(#glow)"/>
+   <circle cx="600" cy="440" r="36" fill="#2A1608" stroke="#FF7A1A" stroke-width="3"/>
+   <circle cx="600" cy="440" r="45" fill="none" stroke="#FF7A1A" stroke-width="2" stroke-dasharray="4 4"/>
+   <text x="600" y="447" text-anchor="middle" font-size="20" fill="#FF9A4D">⚙</text>
+   <text x="600" y="508" text-anchor="middle" class="lbl mono" style="font-family:'JetBrains Mono'">ACCTUPD</text>
+   <text x="600" y="524" text-anchor="middle" class="lbl2">risk 78 · high</text>
+  </g>
+  <g font-size="14" text-anchor="middle">
+   <circle cx="480" cy="340" r="20" fill="#2A1608" stroke="#F0A050" stroke-width="2"/><text x="480" y="345" fill="#F0A050">⚙</text><text x="480" y="378" class="lbl" style="font-family:'JetBrains Mono';font-size:12px">ACCTINQ</text>
+   <circle cx="700" cy="330" r="22" fill="#2A1608" stroke="#F0A050" stroke-width="2"/><text x="700" y="335" fill="#F0A050">⚙</text><text x="700" y="370" class="lbl" style="font-family:'JetBrains Mono';font-size:12px">ACCTVAL</text>
+   <circle cx="500" cy="560" r="18" fill="#2A1608" stroke="#F0A050" stroke-width="2"/><text x="500" y="565" fill="#F0A050">⚙</text><text x="500" y="596" class="lbl" style="font-family:'JetBrains Mono';font-size:12px">ACCTOPEN</text>
+   <circle cx="720" cy="560" r="20" fill="#2A1608" stroke="#F0A050" stroke-width="2"/><text x="720" y="565" fill="#F0A050">⚙</text><text x="720" y="598" class="lbl" style="font-family:'JetBrains Mono';font-size:12px">ACCTSYNC</text>
+   <rect x="728" y="418" width="24" height="24" rx="5" fill="#1E1A0A" stroke="#E6C200" stroke-width="2"/><text x="740" y="435" fill="#E6C200" font-size="12">¶</text><text x="770" y="412" class="lbl2" text-anchor="start">2200-READ-ACCOUNT</text>
+  </g>
+  <!-- data side -->
+  <g font-size="14" text-anchor="middle">
+   <rect x="1060" y="450" width="40" height="40" rx="8" fill="#0A1A2A" stroke="#5AB0FF" stroke-width="2"/><text x="1080" y="476" fill="#5AB0FF">▦</text><text x="1080" y="510" class="lbl" style="font-family:'JetBrains Mono';font-size:12px">CUST_MASTER</text>
+   <rect x="1060" y="580" width="40" height="40" rx="8" fill="#0A1A2A" stroke="#5AB0FF" stroke-width="2"/><text x="1080" y="606" fill="#5AB0FF">▦</text><text x="1080" y="640" class="lbl" style="font-family:'JetBrains Mono';font-size:12px">ACCT_BALANCE</text>
+   <circle cx="1080" cy="330" r="18" fill="#2A0E0E" stroke="#FF6B6B" stroke-width="2" stroke-dasharray="3 3"/><text x="1080" y="335" fill="#FF6B6B">?</text><text x="1080" y="366" class="lbl" style="font-size:12px">dynamic CALL</text>
+   <path d="M180 452 l18 18 -18 18 -18 -18z" fill="#1A1230" stroke="#B48CFF" stroke-width="2"/><text x="180" y="508" class="lbl" style="font-family:'JetBrains Mono';font-size:12px">NIGHTLY-POST</text>
+   <path d="M260 284 l16 0 8 14 -8 14 -16 0 -8 -14z" fill="#0A2018" stroke="#3DDC97" stroke-width="2"/><text x="268" y="330" class="lbl" style="font-size:12px">Rule: balance ≥ 0</text>
+  </g>
+ </svg>
+
+ <div class="card rail">
+  <h4>Legend</h4>
+  <div class="leg"><i class="dot" style="background:#FF7A1A"></i>Business area <small class="tech">Domain</small></div>
+  <div class="leg"><i class="dot" style="background:#E6A23C"></i>Program group <small class="tech">Module</small></div>
+  <div class="leg"><span style="color:#F0A050">⚙</span>Program <small class="tech">COBOL</small></div>
+  <div class="leg"><span style="color:#E6C200">¶</span>Step <small class="tech">Paragraph</small></div>
+  <div class="leg"><span style="color:#5AB0FF">▦</span>Database table <small class="tech">DB2</small></div>
+  <div class="leg"><span style="color:#56B4E9">≡</span>Record layout <small class="tech">Copybook</small></div>
+  <div class="leg"><span style="color:#B48CFF">◆</span>Scheduled job <small class="tech">JCL</small></div>
+  <div class="leg"><span style="color:#3DDC97">⬡</span>Business rule</div>
+  <div class="leg"><span style="color:#FF6B6B">?</span>Unresolved <small class="tech">Unknown</small></div>
+  <h4 style="margin-top:14px">Links</h4>
+  <div class="leg"><svg width="34" height="6"><line x1="0" y1="3" x2="34" y2="3" stroke="var(--text)" stroke-width="2"/></svg>Certain (found in code)</div>
+  <div class="leg"><svg width="34" height="6"><line x1="0" y1="3" x2="34" y2="3" stroke="var(--text)" stroke-width="2" stroke-dasharray="6 4"/></svg>Inferred</div>
+  <div class="leg"><svg width="34" height="6"><line x1="0" y1="3" x2="34" y2="3" stroke="#FF6B6B" stroke-width="2" stroke-dasharray="2 4"/></svg>Unresolved</div>
+  <h4 style="margin-top:14px">Group by</h4>
+  <div style="display:flex;gap:4px"><span class="chip" style="border-color:var(--accent)">Business area</span><span class="chip">Cluster</span></div>
+ </div>
+
+ <div class="card panel">
+  <div style="display:flex;align-items:center;gap:8px"><span class="chip" style="color:#FF9A4D">⚙ Program</span><span class="chip" style="color:var(--danger);border-color:color-mix(in srgb,var(--danger) 50%,transparent)">▲ High risk · 78</span></div>
+  <h2 class="mono" style="margin-top:12px">ACCTUPD</h2>
+  <div style="color:var(--muted);font-size:13px;margin-top:2px">Accounts › ACCOUNTS-CORE · community 7</div>
+  <p style="margin-top:14px;line-height:1.55">Updates a customer account record and its balance. It is the most-called program in the bank: <b>28 other programs depend on it</b>, so changes here ripple widely.</p>
+  <div class="sect">Why 78? <span class="tech" style="text-transform:none;letter-spacing:0">min-max · 6 factors</span></div>
+  <div class="row"><span>Fan-in (callers) <span class="tech">28</span></span><span>25.0</span></div><div class="bar"><i style="width:100%"></i></div>
+  <div class="row"><span>Shared table writes <span class="tech">3</span></span><span>15.0</span></div><div class="bar"><i style="width:100%"></i></div>
+  <div class="row"><span>Rules touched <span class="tech">6</span></span><span>15.0</span></div><div class="bar"><i style="width:100%"></i></div>
+  <div class="row"><span>Call depth <span class="tech">4 hops</span></span><span>11.3</span></div><div class="bar"><i style="width:75%"></i></div>
+  <div class="row"><span>Fan-out <span class="tech">5</span></span><span>6.8</span></div><div class="bar"><i style="width:45%"></i></div>
+  <div class="row"><span>Unresolved calls <span class="tech">1</span></span><span>5.0</span></div><div class="bar"><i style="width:33%"></i></div>
+  <div class="sect">Reads & writes</div>
+  <div style="display:flex;gap:6px;flex-wrap:wrap"><span class="chip mono">▦ CUST_MASTER</span><span class="chip mono">▦ ACCT_BALANCE</span><span class="chip mono">≡ CUSTREC</span></div>
+  <div class="sect">Explain this program</div>
+  <div style="border:1px dashed var(--border);border-radius:10px;padding:10px;color:var(--muted);font-size:13px">AI explanation with evidence: arrives in Phase 6.</div>
+ </div>
+
+ <div class="card lenses"><span class="on">◉ Graph</span><span>▤ Table</span><span>▦ Matrix</span><span>⇢ Lineage</span><span>▭ Cards</span></div>
+
+ <div class="card" style="position:absolute;left:290px;bottom:80px;width:330px;padding:16px;z-index:2;border-left:3px solid var(--accent)">
+  <div style="font-weight:700">Start here · 3 steps</div>
+  <div style="color:var(--muted);font-size:13px;line-height:1.7;margin-top:6px">1 · Search for <span class="mono" style="color:var(--text)">CUST-ACCT-NO</span><br>2 · Double-click a bubble to open it<br>3 · Click a program to see its risk</div>
+  <div style="display:flex;gap:8px;margin-top:10px"><span class="btn primary" style="height:32px;font-size:13px">Play the demo story</span><span class="btn" style="height:32px;font-size:13px">Dismiss</span></div>
+ </div>
+</section>
+
+<!-- 4. SEARCH + glossary -->
+<section class="screen" id="search"><div class="bg"></div>
+ <div class="topbar">
+  <div class="logo"><svg width="30" height="30" style="color:var(--text)"><use href="#mark"/></svg><div class="word" style="font-size:17px">Legacy<span>Lens</span></div></div>
+  <div class="search" style="border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 25%,transparent);color:var(--text)">⌕ <span class="mono">CUST-ACCT</span><span style="margin-left:auto" class="kbd">Esc</span></div>
+ </div>
+ <div class="card" style="position:absolute;left:206px;top:66px;width:520px;padding:8px;z-index:4">
+  <div style="padding:10px 12px;border-radius:10px;background:var(--raised)"><div style="display:flex;gap:8px;align-items:center"><span style="color:#56B4E9">•</span><b class="mono">CUST-ACCT-NO</b><span class="tech">Field · PIC 9(10)</span></div><div style="color:var(--muted);font-size:13px;margin:4px 0 0 18px">Data item in copybook CUSTREC · used by 25 programs</div></div>
+  <div style="padding:10px 12px"><div style="display:flex;gap:8px;align-items:center"><span style="color:#5AB0FF">▦</span><b class="mono">CUST_ACCT_NO</b><span class="tech">Column</span></div><div style="color:var(--muted);font-size:13px;margin:4px 0 0 18px">Column in table CUST_MASTER</div></div>
+  <div style="padding:10px 12px"><div style="display:flex;gap:8px;align-items:center"><span style="color:#5AB0FF">▦</span><b class="mono">CUST_ACCT_NO</b><span class="tech">Column</span></div><div style="color:var(--muted);font-size:13px;margin:4px 0 0 18px">Column in table ACCT_BALANCE</div></div>
+  <div style="padding:8px 12px;color:var(--muted);font-size:12px;border-top:1px solid var(--border);margin-top:4px">↑↓ to move · Enter to open · fuzzy match tolerates 1 typo</div>
+ </div>
+ <div class="card" style="position:absolute;left:820px;top:200px;width:380px;padding:18px;z-index:4">
+  <div class="tag">Glossary · hover “?” on any term</div>
+  <div style="font-size:17px;font-weight:700;margin:8px 0 4px">Copybook <span class="tech">COBOL</span></div>
+  <div style="color:var(--muted);font-size:12px;margin-bottom:8px">Shared record layout</div>
+  <p style="line-height:1.55">A reusable block of field definitions that many programs <span class="mono">COPY</span> in. Change one field here and every program that includes it may need recompiling and retesting.</p>
+  <div style="margin-top:10px;font-size:13px;color:var(--info)">See: Field · Program · Impact analysis →</div>
+ </div>
+</section>
+<script>
+const p=new URLSearchParams(location.search);document.documentElement.dataset.theme=p.get('theme')||'dark';
+document.getElementById(p.get('s')||'connect').classList.add('on');
+document.body.style.zoom=Math.min(innerWidth/1440,innerHeight/900);document.body.style.overflow='hidden';
+</script>
+</body></html>

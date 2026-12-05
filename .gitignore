@@ -1,0 +1,32 @@
+# secrets
+.env
+*.env
+!.env.example
+credentials.json
+token.json
+
+# python
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+.ruff_cache/
+
+# node
+node_modules/
+dist/
+
+# generated
+data/seed/*
+!data/seed/.gitkeep
+.tmp/
+
+# local tooling
+.vibe-wise/
+.claude/settings.local.json
+*.tsbuildinfo
+
+# not published
+docs/
+CLAUDE.md
+.claude/
