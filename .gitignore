@@ -30,3 +30,6 @@ data/seed/*
 docs/
 CLAUDE.md
 .claude/
+
+# local Vite env (e.g. VITE_UI_SCHEMATIC=true for trying the schematic UI)
+.env*.local

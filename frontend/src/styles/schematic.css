@@ -1,0 +1,159 @@
+/* "Schematic" workspace look (docs/GRAPH_UI_PROMPT.md). Every rule is scoped under .sx, the root of the
+   schematic workspace, so the landing page, the connect screen and the classic UI are never affected.
+   Colours only through variables (sxVars in src/theme/schematic.ts): no raw values here. */
+
+.sx {
+  font-family: var(--sx-sans);
+  color: var(--sx-ink);
+  background: var(--sx-paper);
+  font-size: 13px;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Fonts: Plex everywhere inside the workspace (Tailwind inlines the classic font names). */
+.sx .font-mono, .sx code, .sx kbd, .sx pre, .sx .sx-mono { font-family: var(--sx-mono) !important; }
+.sx .font-sans { font-family: var(--sx-sans) !important; }
+
+/* Drawing, not dashboard: square corners, no shadows, no blur, no gradients. */
+.sx [class*="rounded"], .sx .ll-input, .sx .ll-panel, .sx button, .sx input, .sx select, .sx kbd { border-radius: 0 !important; }
+.sx [class*="shadow"] { box-shadow: none !important; }
+.sx [class*="backdrop-blur"] { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
+.sx .ll-panel {
+  background: var(--sx-surface);
+  border: 1px solid var(--sx-hairline);
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+.sx .ll-backdrop, .sx .sx-paper {
+  background:
+    linear-gradient(var(--sx-grid) 1px, transparent 1px) 0 0 / 20px 20px,
+    linear-gradient(90deg, var(--sx-grid) 1px, transparent 1px) 0 0 / 20px 20px,
+    var(--sx-paper);
+}
+.sx .ll-gradient-text { background: none; color: var(--sx-ink); }
+.sx .ll-skeleton { background: var(--sx-surface-alt); animation: none; }
+.sx .ll-input { background: var(--sx-surface); border: 1.5px solid var(--sx-ink); }
+
+/* Section labels: small mono caps, like the title block of a drawing. */
+.sx .ll-section, .sx .sx-label {
+  font-family: var(--sx-mono);
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--sx-ink-muted);
+}
+
+/* Colour = direction only: the classic per-type colours (inline style) become ink. */
+.sx [style^="color"] { color: var(--sx-ink) !important; }
+.sx .hover\:brightness-110:hover { filter: none; background: var(--sx-ink-muted); }
+
+/* Focus: 2 px ink ring, 2 px offset, instant. */
+.sx :focus-visible { outline: 2px solid var(--sx-ink) !important; outline-offset: 2px; transition: none !important; }
+
+/* Hover colour changes are quick and quiet. */
+.sx button, .sx a { transition: color 100ms, background-color 100ms, border-color 100ms; }
+
+/* ---- Chrome pieces -------------------------------------------------------------------------- */
+.sx-tag {
+  display: inline-block;
+  font-family: var(--sx-mono);
+  font-size: 8.5px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  padding: 3px 5px;
+  line-height: 1;
+  background: var(--sx-ink);
+  color: var(--sx-on-fill);
+}
+.sx-tag[data-dir="up"] { background: var(--sx-upstream); }
+.sx-tag[data-dir="down"] { background: var(--sx-downstream); }
+
+.sx-seg { display: inline-flex; border: 1.5px solid var(--sx-ink); }
+.sx-seg > button {
+  padding: 5px 12px;
+  font-size: 12px;
+  font-weight: 500;
+  background: transparent;
+  color: var(--sx-ink);
+}
+.sx-seg > button + button { border-left: 1px solid var(--sx-ink); }
+.sx-seg > button[aria-pressed="true"], .sx-seg > button[aria-checked="true"] { background: var(--sx-ink); color: var(--sx-on-fill); }
+
+.sx-btn {
+  display: inline-flex; align-items: center; gap: 6px;
+  height: 30px; padding: 0 12px;
+  font-size: 12px; font-weight: 600;
+  border: 1.5px solid var(--sx-ink);
+  background: transparent; color: var(--sx-ink);
+}
+.sx-btn:hover { background: var(--sx-surface-alt); }
+.sx-btn[data-tone="solid"] { background: var(--sx-ink); color: var(--sx-on-fill); }
+.sx-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.sx-icon-btn {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 28px; height: 28px; color: var(--sx-ink-muted); background: transparent;
+}
+.sx-icon-btn:hover { color: var(--sx-ink); background: var(--sx-surface-alt); }
+.sx-link { font-size: 12px; text-decoration: underline; text-underline-offset: 3px; color: var(--sx-ink); white-space: nowrap; }
+
+.sx-menu {
+  position: absolute; z-index: 60; min-width: 220px; padding: 4px;
+  background: var(--sx-surface); border: 1.5px solid var(--sx-ink);
+  animation: sx-pop 120ms ease-out;
+}
+.sx-menu [role^="menuitem"] {
+  display: flex; width: 100%; align-items: center; gap: 8px;
+  padding: 6px 8px; font-size: 12.5px; text-align: left; color: var(--sx-ink); background: transparent;
+}
+.sx-menu [role^="menuitem"]:hover, .sx-menu [role^="menuitem"]:focus-visible { background: var(--sx-surface-alt); }
+
+/* Splitters: a 1 px hairline with a wider hit area; darker on hover, ink while dragging. */
+.sx-sep { position: relative; background: var(--sx-hairline); outline: none; }
+.sx-sep[aria-orientation="vertical"] { width: 1px; }
+.sx-sep[aria-orientation="horizontal"] { height: 1px; }
+.sx-sep:hover { background: var(--sx-ink-muted); }
+.sx-sep[data-separator="active"], .sx-sep:focus-visible { background: var(--sx-ink); }
+.sx-sep:focus-visible { outline: 2px solid var(--sx-ink) !important; outline-offset: 0; }
+
+/* Collapsed panel strip: always shows the panel's name, so it is never lost. */
+.sx-strip {
+  display: flex; align-items: center; justify-content: center; gap: 8px;
+  width: 100%; height: 100%; color: var(--sx-ink-muted); background: var(--sx-surface);
+  font-family: var(--sx-mono); font-size: 10px; letter-spacing: 0.14em; text-transform: uppercase;
+}
+.sx-strip:hover { color: var(--sx-ink); background: var(--sx-surface-alt); }
+.sx-strip[data-axis="x"] { flex-direction: column; writing-mode: vertical-rl; }
+
+/* ---- Motion: opacity and transform only, 120–200 ms, never during a drag ---------------------- */
+@keyframes sx-fade { from { opacity: 0; } }
+@keyframes sx-slide { from { opacity: 0; transform: translateX(8px); } }
+@keyframes sx-rise { from { opacity: 0; transform: translateY(8px); } }
+@keyframes sx-pop { from { opacity: 0; transform: scale(0.96); } }
+@keyframes sx-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+.sx-in-fade { animation: sx-fade 160ms ease-out both; }
+.sx-in-slide { animation: sx-slide 160ms ease-out both; }
+.sx-in-rise { animation: sx-rise 160ms ease-out both; }
+.sx-tour-chip { animation: sx-fade 200ms ease-out 300ms both; }
+.sx .ll-enter { animation: sx-fade 120ms ease-out; }
+.sx-draw { stroke-dasharray: 1; stroke-dashoffset: 0; animation: sx-draw 150ms ease-out both; }
+/* Button-triggered collapse/expand animates once; a drag (data-resizing) never animates. */
+.sx-anim [data-group]:not([data-resizing]) > [data-panel] { transition: flex-grow 160ms ease-out; }
+
+@media (prefers-reduced-motion: reduce) {
+  .sx *, .sx *::before, .sx *::after { animation-duration: 0ms !important; animation-delay: 0ms !important; transition-duration: 0ms !important; }
+}
+
+/* The answer drawer (classic component) fills its resizable panel instead of floating. */
+.sx-drawer-host > section { position: absolute !important; inset: 0 !important; height: auto !important; border: 0 !important; }
+/* SVG drawing: focus shows as an ink frame around the box (a <g> has no outline box). */
+.sx g[data-sx-key]:focus-visible { outline: none !important; }
+.sx g[data-sx-key]:focus-visible .sx-focus { stroke: var(--sx-ink); stroke-width: 2; }
+
+/* Top bar inputs: square, ink-ruled, like the reference ask bar. */
+.sx header [data-tour="ask"] > div, .sx header .relative > div.flex.h-\[38px\] { height: 36px; border: 1.5px solid var(--sx-ink); background: var(--sx-surface); box-shadow: none !important; }
+.sx header input { font-family: var(--sx-mono); font-size: 13px; }
+
+/* Thin, calm scrollbars inside the workspace (drawer columns, side panels). */
+.sx * { scrollbar-width: thin; scrollbar-color: var(--sx-hairline) transparent; }
