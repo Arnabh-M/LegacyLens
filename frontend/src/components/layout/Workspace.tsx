@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 
 import { useAsk } from "../../store/ask";
 import { useGraph } from "../../store/graph";
@@ -11,7 +11,7 @@ import { AnswerLens } from "../ask/AnswerLens";
 import { ASK_ID } from "../ask/AskBar";
 import { InterpretationCard } from "../ask/InterpretationCard";
 import { GraphLens } from "../graph/GraphLens";
-import { useGraphActions } from "../graph/useGraphActions";
+import { useGraphActions, type GraphActions } from "../graph/useGraphActions";
 import { DRAWER_SHUT, ImpactDrawer, drawerHeight } from "../impact/ImpactDrawer";
 import { ImpactLens } from "../impact/ImpactLens";
 import { startImpact } from "../impact/start";
@@ -29,10 +29,21 @@ import { LensTabs, ShortcutsDialog } from "./Chrome";
 import { LeftRail } from "./LeftRail";
 import { PANEL_WIDTH, SidePanel } from "./SidePanel";
 import { TopBar } from "./TopBar";
+import { UI_SCHEMATIC } from "../../theme/flags";
+
+// The schematic workspace (VITE_UI_SCHEMATIC) is its own chunk: the classic UI never downloads it.
+const SxWorkspace = lazy(() => import("./schematic/SxWorkspace"));
 
 const RAIL = 256;
 
-export function Workspace({ onSwitchDb, onHome }: { onSwitchDb: () => void; onHome?: () => void }) {
+export interface WorkspaceProps { onSwitchDb: () => void; onHome?: () => void }
+
+export function Workspace(props: WorkspaceProps) {
+  if (UI_SCHEMATIC) return <Suspense fallback={null}><SxWorkspace {...props} /></Suspense>;
+  return <ClassicWorkspace {...props} />;
+}
+
+function ClassicWorkspace({ onSwitchDb, onHome }: WorkspaceProps) {
   const actions = useGraphActions();
   const [railOpen, setRailOpen] = useState(true);
   const [drawerOpen, setDrawerOpen] = useState(true);
@@ -63,18 +74,7 @@ export function Workspace({ onSwitchDb, onHome }: { onSwitchDb: () => void; onHo
     return () => setRailOpen(was);
   }, [overlay]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Arrive at the role's home (and go there again when the role changes): D-067.
-  const role = useSession((s) => s.role);
-  useEffect(() => { void applyHome(role ?? "architect", actions); }, [role, actions]);
-
-  // First visit: offer the 60-second tour (once; the top bar's compass brings it back).
-  useEffect(() => { if (!useSession.getState().tourSeen) useTour.getState().open(0); }, []);
-
-  // Back on the map: zoom to whatever was selected in the other lens.
-  useEffect(() => {
-    const sel = useGraph.getState().selected;
-    if (lens === "graph" && sel) focusActiveMap([sel]);
-  }, [lens]);
+  useWorkspace(actions);
 
   // Another lens needs the height: shut the impact/answer drawer, and restore it on the map.
   const inLens = lens !== "graph";
@@ -85,35 +85,6 @@ export function Workspace({ onSwitchDb, onHome }: { onSwitchDb: () => void; onHo
     return () => setDrawerOpen(was);
   }, [inLens]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      const el = e.target instanceof Element ? e.target : document.body; // window-level events have no element
-      if (el.closest("input, textarea, select, [contenteditable=true]") || e.ctrlKey || e.metaKey || e.altKey) return;
-      const g = useGraph.getState();
-      const ui = useUi.getState();
-      const sel = g.selected;
-      if (e.key === "/") { e.preventDefault(); document.getElementById(SEARCH_ID)?.focus(); }
-      else if (e.key === "Escape") {
-        if (ui.shortcutsOpen) ui.setShortcutsOpen(false);
-        else if (g.selected) g.select(null);
-        else if (useImpact.getState().params) useImpact.getState().exit();
-        else useAsk.getState().close();
-      }
-      else if (e.key.toLowerCase() === "a") { e.preventDefault(); document.getElementById(ASK_ID)?.focus(); }
-      else if (e.key === "?") ui.setShortcutsOpen(true);
-      else if (e.key >= "1" && e.key <= "5") { const next = LENS_IDS[Number(e.key) - 1]; if (next) useLens.getState().setLens(next); }
-      else if (e.key === "Enter" && sel && !el.closest("button, a")) void actions.toggle(sel);
-      else if (e.key.toLowerCase() === "c" && sel) void actions.showConnections(sel);
-      else if (e.key.toLowerCase() === "i" && sel) void startImpact(sel);
-      else if (e.key.toLowerCase() === "f") {
-        if (useImpact.getState().params) useImpact.getState().focusOn(sel ? [sel] : []);
-        else if (useAsk.getState().answer) useAsk.getState().focusOn(sel ? [sel] : []);
-        else g.focusOn(sel ? [sel] : []);
-      }
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [actions]);
 
   return (
     <div className="flex h-full flex-col">
@@ -145,4 +116,50 @@ export function Workspace({ onSwitchDb, onHome }: { onSwitchDb: () => void; onHo
       <Tour actions={actions} />
     </div>
   );
+}
+
+/** What both workspaces do: role homes, the first-visit tour, lens focus, keyboard shortcuts. */
+export function useWorkspace(actions: GraphActions) {
+  const lens = useLens((s) => s.lens);
+  // Arrive at the role's home (and go there again when the role changes): D-067.
+  const role = useSession((s) => s.role);
+  useEffect(() => { void applyHome(role ?? "architect", actions); }, [role, actions]);
+
+  // First visit: offer the 60-second tour (once; the top bar's compass brings it back).
+  useEffect(() => { if (!useSession.getState().tourSeen) useTour.getState().open(0); }, []);
+
+  // Back on the map: zoom to whatever was selected in the other lens.
+  useEffect(() => {
+    const sel = useGraph.getState().selected;
+    if (lens === "graph" && sel) focusActiveMap([sel]);
+  }, [lens]);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const el = e.target instanceof Element ? e.target : document.body; // window-level events have no element
+      if (el.closest("input, textarea, select, [contenteditable=true]") || e.ctrlKey || e.metaKey || e.altKey) return;
+      const g = useGraph.getState();
+      const ui = useUi.getState();
+      const sel = g.selected;
+      if (e.key === "/") { e.preventDefault(); document.getElementById(SEARCH_ID)?.focus(); }
+      else if (e.key === "Escape") {
+        if (ui.shortcutsOpen) ui.setShortcutsOpen(false);
+        else if (g.selected) g.select(null);
+        else if (useImpact.getState().params) useImpact.getState().exit();
+        else useAsk.getState().close();
+      }
+      else if (e.key.toLowerCase() === "a") { e.preventDefault(); document.getElementById(ASK_ID)?.focus(); }
+      else if (e.key === "?") ui.setShortcutsOpen(true);
+      else if (e.key >= "1" && e.key <= "5") { const next = LENS_IDS[Number(e.key) - 1]; if (next) useLens.getState().setLens(next); }
+      else if (e.key === "Enter" && sel && !el.closest("button, a")) void actions.toggle(sel);
+      else if (e.key.toLowerCase() === "c" && sel) void actions.showConnections(sel);
+      else if (e.key.toLowerCase() === "i" && sel) void startImpact(sel);
+      else if (e.key.toLowerCase() === "f") {
+        if (useImpact.getState().params) useImpact.getState().focusOn(sel ? [sel] : []);
+        else if (useAsk.getState().answer) useAsk.getState().focusOn(sel ? [sel] : []);
+        else g.focusOn(sel ? [sel] : []);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [actions]);
 }
