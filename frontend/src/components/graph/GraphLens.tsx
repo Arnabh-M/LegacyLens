@@ -7,10 +7,13 @@ import { useGraph, visibleEdges } from "../../store/graph";
 import { useFlash } from "../../store/flash";
 import { useSession } from "../../store/session";
 import { useUi } from "../../store/ui";
+import { useUiLayout } from "../../store/uiLayout";
+import type { ThemeName } from "../../theme/tokens";
 import { Button } from "../ui/Button";
 import { buildStyle, confidenceClass, edgeData, nodeClasses, nodeData } from "./cyStyle";
 import { flashIn } from "./flash";
-import { ancestors } from "./model";
+import { ancestors, type VNode } from "./model";
+import { sxNodeData, sxStyle } from "./schematic/sxCyStyle";
 import type { GraphActions } from "./useGraphActions";
 
 cytoscape.use(fcose);
@@ -42,7 +45,8 @@ function fitInto(cy: Core, ids: string[], insets: Insets) {
   else cy.animate({ zoom, pan }, { duration: 320, easing: "ease-out-cubic" });
 }
 
-export function GraphLens({ actions, insets }: { actions: GraphActions; insets: Insets }) {
+/** `sx` (optional): draw in the schematic look with that theme (VITE_UI_SCHEMATIC). Omitted = classic. */
+export function GraphLens({ actions, insets, sx }: { actions: GraphActions; insets: Insets; sx?: ThemeName }) {
   const box = useRef<HTMLDivElement>(null);
   const cyRef = useRef<Core | null>(null);
   const insetsRef = useRef(insets);
@@ -56,14 +60,24 @@ export function GraphLens({ actions, insets }: { actions: GraphActions; insets: 
   const theme = useSession((s) => s.theme);
   const role = useSession((s) => s.role) ?? "architect";
   const busy = useUi((s) => s.busy);
+  const hiddenTypes = useUiLayout((s) => s.hiddenTypes);
+  const hiddenRisk = useUiLayout((s) => s.hiddenRisk);
+  const sxRef = useRef(sx);
+  sxRef.current = sx;
   const edges = useMemo(
     () => visibleEdges({ view, edges: edgeMap, overviewEdges }), [view, edgeMap, overviewEdges]);
+  // Schematic only: the left rail's Show / Risk filters hide items (never re-lays out).
+  const classesFor = (n: VNode) => {
+    const off = sx && (hiddenTypes.includes(n.label)
+      || (typeof n.props.riskBand === "string" && hiddenRisk.includes(n.props.riskBand as "low")));
+    return off ? `${nodeClasses(n)} sx-off` : nodeClasses(n);
+  };
 
   // Create once.
   useEffect(() => {
     const cy = cytoscape({
       container: box.current,
-      style: buildStyle(useSession.getState().theme),
+      style: sxRef.current ? sxStyle(sxRef.current) : buildStyle(useSession.getState().theme),
       minZoom: 0.12,
       maxZoom: 2.5,
       boxSelectionEnabled: false,
@@ -88,7 +102,7 @@ export function GraphLens({ actions, insets }: { actions: GraphActions; insets: 
     return () => { cy.destroy(); cyRef.current = null; };
   }, [actions]);
 
-  useEffect(() => { cyRef.current?.style(buildStyle(theme)); }, [theme]);
+  useEffect(() => { cyRef.current?.style(sx ? sxStyle(sx) : buildStyle(theme)); }, [theme, sx]);
 
   // Mirror the store into Cytoscape: add, remove, re-parent, move (never re-layout).
   useEffect(() => {
@@ -103,15 +117,15 @@ export function GraphLens({ actions, insets }: { actions: GraphActions; insets: 
       const depth = (id: string) => ancestors(view, id).length;
       const ordered = Object.values(view.nodes).sort((a, b) => depth(a.id) - depth(b.id));
       for (const n of ordered) {
-        const data = nodeData(n, role, theme);
+        const data = { ...nodeData(n, role, theme), ...(sx ? sxNodeData(n, role, sx) : {}) };
         const el = cy.getElementById(n.id);
         if (el.nonempty()) {
           const { parent, ...rest } = data;
           if ((el.parent().first().id() || undefined) !== parent) el.move({ parent: parent ?? null });
           el.data(rest);
-          el.classes(nodeClasses(n));
+          el.classes(classesFor(n));
         } else {
-          cy.add({ group: "nodes", data, classes: nodeClasses(n), position: { x: n.x, y: n.y } });
+          cy.add({ group: "nodes", data, classes: classesFor(n), position: { x: n.x, y: n.y } });
         }
       }
       for (const n of ordered) {
@@ -133,7 +147,7 @@ export function GraphLens({ actions, insets }: { actions: GraphActions; insets: 
       cy.add(add);
     });
     applySelection(cy, useGraph.getState().selected);
-  }, [view, edges, role, theme]);
+  }, [view, edges, role, theme, sx, hiddenTypes, hiddenRisk]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => { if (cyRef.current) applySelection(cyRef.current, selected); }, [selected]);
 
