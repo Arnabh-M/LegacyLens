@@ -32,7 +32,7 @@ import { TopBar } from "./TopBar";
 
 const RAIL = 256;
 
-export function Workspace({ onSwitchDb }: { onSwitchDb: () => void }) {
+export function Workspace({ onSwitchDb, onHome }: { onSwitchDb: () => void; onHome?: () => void }) {
   const actions = useGraphActions();
   const [railOpen, setRailOpen] = useState(true);
   const [drawerOpen, setDrawerOpen] = useState(true);
@@ -120,7 +120,7 @@ export function Workspace({ onSwitchDb }: { onSwitchDb: () => void }) {
       <a href="#details" className="sr-only rounded-lg bg-accent px-3 py-2 font-semibold text-on-accent focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[70]">
         Skip to the details panel
       </a>
-      <TopBar actions={actions} onSwitchDb={onSwitchDb} />
+      <TopBar actions={actions} onSwitchDb={onSwitchDb} onHome={onHome} />
       <Breadcrumbs />
       <main className="relative flex-1 overflow-hidden">
         <GraphLens actions={actions} insets={{ left, right, top: 16 + top, bottom: 72 }} />

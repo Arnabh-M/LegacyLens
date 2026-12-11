@@ -22,7 +22,7 @@ const PITCH = [
     text: "A 0–100 score for each program that shows exactly which six factors produced it." },
 ];
 
-export function ConnectScreen({ onDone }: { onDone: () => void }) {
+export function ConnectScreen({ onDone, onHome }: { onDone: () => void; onHome?: () => void }) {
   const setConnection = useSession((s) => s.setConnection);
   const theme = useSession((s) => s.theme);
   const setTheme = useSession((s) => s.setTheme);
@@ -45,12 +45,20 @@ export function ConnectScreen({ onDone }: { onDone: () => void }) {
   };
 
   return (
-    <main className="ll-backdrop relative min-h-full overflow-auto">
-      <button type="button" onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
-        aria-label={`Switch to ${theme === "dark" ? "light" : "dark"} theme`}
-        className="absolute right-6 top-6 rounded-full border border-line bg-surface p-2 text-muted hover:text-ink">
-        {theme === "dark" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
-      </button>
+    <main className="ll-backdrop ll-enter relative min-h-full overflow-auto">
+      <div className="absolute right-6 top-6 flex items-center gap-2">
+        {onHome && (
+          <button type="button" onClick={onHome}
+            className="rounded-full border border-line bg-surface px-3 py-1.5 text-xs font-medium text-muted transition hover:border-line-strong hover:text-ink">
+            ← Home
+          </button>
+        )}
+        <button type="button" onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
+          aria-label={`Switch to ${theme === "dark" ? "light" : "dark"} theme`}
+          className="rounded-full border border-line bg-surface p-2 text-muted hover:text-ink">
+          {theme === "dark" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+        </button>
+      </div>
       <div className="mx-auto grid min-h-full max-w-6xl grid-cols-1 items-center gap-14 px-8 py-16 lg:grid-cols-[1.1fr_1fr]">
         <section>
           <Logo size={46} tagline />

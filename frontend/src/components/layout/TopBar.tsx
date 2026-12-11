@@ -11,14 +11,26 @@ import { ROLES } from "../role/RolePicker";
 import { SearchBox } from "../search/SearchBox";
 import { Logo } from "../ui/Logo";
 
-export function TopBar({ actions, onSwitchDb }: { actions: GraphActions; onSwitchDb: () => void }) {
+export function TopBar({ actions, onSwitchDb, onHome }: { actions: GraphActions; onSwitchDb: () => void; onHome?: () => void }) {
   const theme = useSession((s) => s.theme);
   const setTheme = useSession((s) => s.setTheme);
   const setShortcuts = useUi((s) => s.setShortcutsOpen);
   return (
     <header className="relative z-30 flex h-[60px] shrink-0 items-center gap-4 border-b border-line bg-surface px-4">
       <h1 className="sr-only">LegacyLens: explore the legacy system</h1>
-      <Logo size={30} />
+      {onHome ? (
+        <button
+          type="button"
+          onClick={onHome}
+          aria-label="Return to LegacyLens landing page"
+          title="Back to Landing Page"
+          className="rounded-lg text-left transition hover:opacity-85"
+        >
+          <Logo size={30} />
+        </button>
+      ) : (
+        <Logo size={30} />
+      )}
       <SearchBox actions={actions} />
       <AskBar />
       <div className="ml-auto flex items-center gap-2">

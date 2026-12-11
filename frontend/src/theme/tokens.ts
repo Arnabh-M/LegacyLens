@@ -20,6 +20,10 @@ export interface Tokens {
   warn: string;
   danger: string;
   edge: string; // default line colour on the canvas
+  particleAccent: string;
+  particleBright: string;
+  techTextInk: string;
+  techTextAccent: string;
 }
 
 export const THEMES: Record<ThemeName, Tokens> = {
@@ -39,6 +43,10 @@ export const THEMES: Record<ThemeName, Tokens> = {
     warn: "#FFC24B",
     danger: "#FF6B6B",
     edge: "#7B8AA8",
+    particleAccent: "#f97316",
+    particleBright: "#ffffff",
+    techTextInk: "#ea8b08",
+    techTextAccent: "#ffffff",
   },
   light: {
     canvas: "#F4F6FA",
@@ -56,8 +64,14 @@ export const THEMES: Record<ThemeName, Tokens> = {
     warn: "#7A5000",
     danger: "#B42828",
     edge: "#6B7A94",
+    particleAccent: "#f97316",
+    particleBright: "#ffffff",
+    techTextInk: "#ea8b08",
+    techTextAccent: "#ffffff",
   },
 };
+
+export const tokens = THEMES.dark;
 
 /** Text colours and the backgrounds they may sit on. The contrast test walks this list. */
 export const TEXT_PAIRS: { fg: keyof Tokens; bg: keyof Tokens; min: number }[] = [
