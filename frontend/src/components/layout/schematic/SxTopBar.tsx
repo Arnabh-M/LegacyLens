@@ -9,6 +9,7 @@ import { AskBar } from "../../ask/AskBar";
 import type { GraphActions } from "../../graph/useGraphActions";
 import { ROLES } from "../../role/RolePicker";
 import { SearchBox } from "../../search/SearchBox";
+import { LogoMark } from "../../ui/Logo";
 import { QueryTime } from "../ConnectionBanner";
 import { devMode } from "./dev";
 
@@ -21,7 +22,7 @@ export function SxTopBar({ actions, onSwitchDb, onHome, onPanel, onReset }: {
   const setTheme = useUiLayout((s) => s.setTheme);
   const theme = resolveSxTheme(pick);
   return (
-    <header className="relative z-30 flex h-14 shrink-0 items-center gap-4 border-b-[1.5px] border-[var(--sx-ink)] bg-[var(--sx-surface)] px-4">
+    <header className="relative z-30 flex h-14 shrink-0 items-center gap-4 border-b-2 border-[var(--sx-brand)] bg-[var(--sx-surface)] px-4">
       <h1 className="sr-only">LegacyLens: explore the legacy system</h1>
       <Wordmark onHome={onHome} />
       <div className="flex min-w-0 flex-1 items-center gap-3 [&_[data-tour=ask]]:block">
@@ -43,12 +44,9 @@ export function SxTopBar({ actions, onSwitchDb, onHome, onPanel, onReset }: {
 
 function Wordmark({ onHome }: { onHome?: () => void }) {
   const mark = (
-    <span className="flex items-center gap-2.5">
-      <svg width="24" height="24" viewBox="0 0 26 26" aria-hidden>
-        <rect x="5" y="5" width="16" height="16" style={{ fill: "var(--sx-ink)" }} />
-        <path d="M1 8V1H8M18 1H25V8M25 18V25H18M8 25H1V18" style={{ fill: "none", stroke: "var(--sx-ink)", strokeWidth: 1.6 }} />
-      </svg>
-      <span className="text-[16px] font-semibold tracking-[-0.01em]">LegacyLens</span>
+    <span className="flex items-center gap-2">
+      <LogoMark size={28} />
+      <span className="sx-brand text-[17px] tracking-[-0.01em]"><b className="font-bold">Legacy</b>Lens</span>
     </span>
   );
   return onHome
@@ -60,7 +58,7 @@ function RoleSeg() {
   const role = useSession((s) => s.role) ?? "architect";
   const setRole = useSession((s) => s.setRole);
   return (
-    <div role="radiogroup" aria-label="Role" className="sx-seg shrink-0">
+    <div role="radiogroup" aria-label="Role" className="sx-seg shrink-0" data-brand>
       {ROLES.map((r) => (
         <button key={r.id} type="button" role="radio" aria-checked={r.id === role} title={r.wording} onClick={() => setRole(r.id)}>
           {r.id === "business" ? "Business" : r.title}

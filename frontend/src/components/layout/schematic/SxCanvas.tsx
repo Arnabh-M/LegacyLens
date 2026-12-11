@@ -32,7 +32,7 @@ export function SxLensBar() {
           return (
             <button key={id} type="button" role="tab" aria-selected={on} aria-controls={on && id !== "graph" ? `lens-${id}` : undefined}
               title={`${LENS_LABEL[id]} (${i + 1})${id === suggested ? " · suggested for your role" : ""}`} onClick={() => setLens(id)}
-              className={`border-b-[3px] pb-2.5 text-[13px] ${on ? "border-[var(--sx-ink)] font-semibold text-[var(--sx-ink)]" : "border-transparent text-[var(--sx-ink-muted)] hover:text-[var(--sx-ink)]"}`}>
+              className={`border-b-[3px] pb-2.5 text-[13px] ${on ? "border-[var(--sx-brand)] font-semibold text-[var(--sx-ink)]" : "border-transparent text-[var(--sx-ink-muted)] hover:text-[var(--sx-ink)]"}`}>
               {LENS_LABEL[id]}{id === suggested && !on ? <span className="sx-mono ml-1 text-[10px]" aria-label="suggested for your role">·</span> : null}
             </button>
           );

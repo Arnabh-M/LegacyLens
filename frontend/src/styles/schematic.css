@@ -152,8 +152,34 @@
 .sx g[data-sx-key]:focus-visible .sx-focus { stroke: var(--sx-ink); stroke-width: 2; }
 
 /* Top bar inputs: square, ink-ruled, like the reference ask bar. */
-.sx header [data-tour="ask"] > div, .sx header .relative > div.flex.h-\[38px\] { height: 36px; border: 1.5px solid var(--sx-ink); background: var(--sx-surface); box-shadow: none !important; }
+/* Only the input row (first child): the suggestions panel under it is a sibling and keeps its height. */
+.sx header [data-tour="ask"] > div:first-child, .sx header .relative > div.flex.h-\[38px\] { height: 36px; border: 1.5px solid var(--sx-ink); background: var(--sx-surface); box-shadow: none !important; }
+.sx header [data-tour="ask"] > div:first-child:focus-within, .sx header .relative > div.flex.h-\[38px\]:focus-within { border-color: var(--sx-brand); }
+/* Dropdowns under the top bar and the question strip: solid, ruled, above every panel. */
+.sx header .ll-panel, .sx [data-tour="card"] .ll-panel { border: 1.5px solid var(--sx-ink); background: var(--sx-surface); z-index: 60; }
 .sx header input { font-family: var(--sx-mono); font-size: 13px; }
 
 /* Thin, calm scrollbars inside the workspace (drawer columns, side panels). */
 .sx * { scrollbar-width: thin; scrollbar-color: var(--sx-hairline) transparent; }
+
+/* ---- LegacyLens orange: an accent, never a fill for whole areas ------------------------------- */
+.sx-brand { color: var(--sx-brand-text); }
+/* Top bar: an orange rule under it, the Ask sparkle, the current role. */
+.sx header [data-tour="ask"] svg:first-child { color: var(--sx-brand-text); }
+.sx-seg[data-brand] > button[aria-checked="true"], .sx-seg[data-brand] > button[aria-pressed="true"] { background: var(--sx-brand); color: var(--sx-on-brand); }
+/* Question strip: an orange edge, label and links; the Run button turns orange on hover. */
+.sx [data-tour="card"] { box-shadow: inset 3px 0 0 var(--sx-brand) !important; }
+.sx [data-tour="card"] .sx-label:first-child { color: var(--sx-brand-text); }
+.sx [data-tour="card"] .sx-link { text-decoration-color: var(--sx-brand); }
+.sx [data-tour="card"] .sx-btn:not(:disabled):hover { border-color: var(--sx-brand); }
+.sx [data-tour="card"] [aria-haspopup="dialog"] svg:first-child { color: var(--sx-brand-text) !important; }
+.sx [data-tour="card"] [aria-haspopup="dialog"]:hover, .sx [data-tour="card"] [aria-haspopup="dialog"][aria-expanded="true"] { border-color: var(--sx-brand); }
+/* Cards lens: an orange top rule on each card, orange on hover and on the current card, orange
+   group headings and type icons. */
+.sx #lens-cards article { border-top: 3px solid var(--sx-brand); background: var(--sx-surface); }
+.sx #lens-cards article:hover, .sx #lens-cards article[aria-current="true"] { border-color: var(--sx-brand); }
+.sx #lens-cards .ll-section { color: var(--sx-brand-text); }
+.sx #lens-cards article header > span:first-child { color: var(--sx-brand-text) !important; border-color: var(--sx-brand); }
+.sx #lens-cards select:focus, .sx #lens-cards input:focus { border-color: var(--sx-brand); }
+/* Inputs in the top bar: the box's orange border is the focus signal, no second ring inside it. */
+.sx header input:focus-visible { outline: none !important; }

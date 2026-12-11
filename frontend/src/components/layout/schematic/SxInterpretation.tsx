@@ -47,7 +47,7 @@ export function SxInterpretation() {
 
   return (
     <section aria-label="What we understood" aria-live="polite" data-tour="card"
-      className="sx-in-fade shrink-0 border-b border-[var(--sx-hairline)] bg-[var(--sx-surface-alt)]">
+      className="sx-in-fade relative z-20 shrink-0 border-b border-[var(--sx-hairline)] bg-[var(--sx-surface-alt)]">
       <div className="flex min-h-[48px] items-center gap-3.5 px-4 py-2">
         <span className="sx-label shrink-0">Read as</span>
         {status === "asking" && <span className="flex items-center gap-2 text-[13px] text-[var(--sx-ink-muted)]"><Loader2 className="h-4 w-4 animate-spin" aria-hidden /> Understanding “{question}”…</span>}
@@ -90,7 +90,7 @@ export function SxInterpretation() {
 function SourceBadge({ card }: { card: AskResponse }) {
   const text = card.source === "template" ? `TEMPLATE · ${(card.title ?? card.intent ?? "").toUpperCase()}${card.routedBy === "ai" ? " · PICKED BY AI" : ""}`
     : card.source === "llm" ? `AI-WRITTEN${card.model ? ` · ${card.model.toUpperCase()}` : ""} · CHECK BEFORE RUNNING` : "NO VETTED QUESTION YET";
-  const tone = card.source === "template" ? "var(--sx-upstream)" : "var(--sx-downstream)";
+  const tone = card.source === "template" ? "var(--sx-brand-text)" : "var(--sx-downstream)";
   return (
     <span className="sx-mono max-w-[340px] shrink-0 truncate border px-1.5 py-0.5 text-[10px] tracking-[0.08em]" style={{ borderColor: tone, color: tone }}
       title={card.source === "template" ? `Matched the vetted question “${card.title}” (${Math.round(card.confidence * 100)}% sure)` : "Written by an LLM. It passed the safety checks; it never runs by itself."}>

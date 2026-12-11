@@ -277,8 +277,9 @@ export function SchematicMap(p: SchematicMapProps) {
       {hover && <WireLabel hover={hover} nodes={p.nodes} onClose={() => setHover(null)} />}
       {capped && <p className="absolute left-3 top-3 border border-[var(--sx-ink)] bg-[var(--sx-surface)] px-2.5 py-1.5 text-[12px]" role="status">{capped}</p>}
       {d.skipped > 0 && (
-        <p className="absolute left-3 top-12 max-w-[300px] text-[11px] text-[var(--sx-ink-muted)]">
-          {d.skipped} longer link{d.skipped === 1 ? "" : "s"} (across more than one column) {d.skipped === 1 ? "is" : "are"} left off the drawing. The Table and Lineage lenses list every one.
+        <p className="pointer-events-auto absolute bottom-3 left-3 z-10 border border-[var(--sx-hairline)] bg-[var(--sx-surface)] px-2 py-1 text-[11px] text-[var(--sx-ink-muted)]"
+          title={`${d.skipped} longer link${d.skipped === 1 ? "" : "s"} (across more than one column) ${d.skipped === 1 ? "is" : "are"} left off the drawing. The Table and Lineage lenses list every one.`}>
+          <span className="sx-mono font-semibold text-[var(--sx-ink)]">{d.skipped}</span> longer link{d.skipped === 1 ? "" : "s"} not drawn · see Table or Lineage
         </p>
       )}
       <TitleBlock drawing={p.drawing} subject={p.nodes[p.startId]?.name ?? ""} source={p.source} scope={p.scope} />
