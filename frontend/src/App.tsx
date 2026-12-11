@@ -29,7 +29,7 @@ export default function App() {
 
   if (!connection || !entered) {
     if (showLanding) return <LandingPage onLaunch={() => setShowLanding(false)} />;
-    return <ConnectScreen onDone={() => { setEntered(true); setPicking(role === null); }} onHome={() => setShowLanding(true)} />;
+    return <ConnectScreen onDone={() => { setEntered(true); setPicking(useSession.getState().role === null); }} onHome={() => setShowLanding(true)} />;
   }
   if (picking || role === null) return <RolePicker onDone={() => setPicking(false)} />;
   return (

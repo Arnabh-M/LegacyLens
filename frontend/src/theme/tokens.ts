@@ -24,6 +24,9 @@ export interface Tokens {
   particleBright: string;
   techTextInk: string;
   techTextAccent: string;
+  cursorGridAccent: string;
+  cursorGridInkDark: string;
+  cursorGridInkLight: string;
 }
 
 export const THEMES: Record<ThemeName, Tokens> = {
@@ -47,6 +50,9 @@ export const THEMES: Record<ThemeName, Tokens> = {
     particleBright: "#ffffff",
     techTextInk: "#ea8b08",
     techTextAccent: "#ffffff",
+    cursorGridAccent: "#f97316",
+    cursorGridInkDark: "#ffffff",
+    cursorGridInkLight: "#18181b",
   },
   light: {
     canvas: "#F4F6FA",
@@ -68,6 +74,9 @@ export const THEMES: Record<ThemeName, Tokens> = {
     particleBright: "#ffffff",
     techTextInk: "#ea8b08",
     techTextAccent: "#ffffff",
+    cursorGridAccent: "#f97316",
+    cursorGridInkDark: "#ffffff",
+    cursorGridInkLight: "#18181b",
   },
 };
 
