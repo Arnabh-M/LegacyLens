@@ -1,0 +1,47 @@
+# Production-style run (D-083): built images, no source mounts, no hot reload.
+#   make prod        /  ./tasks.ps1 prod        build and start, at http://localhost:8080
+#   make prod-down   /  ./tasks.ps1 prod-down   stop
+#
+# Settings come from backend/prod.env (copy backend/prod.env.example; never commit it). There is
+# no Neo4j service here: point NEO4J_URI at Aura for a real deploy, or at the local dev database
+# (started with `make up`) to try the production build on this machine.
+name: legacylens-prod
+
+services:
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile.prod
+    env_file:
+      - path: ./backend/prod.env
+        required: true
+    environment:
+      # Always a hosted copy here: nobody can repoint the server (D-081).
+      HOSTED: "true"
+      # /api/ask calls per minute (D-082). Override from the shell, e.g. ASK_RATE_PER_MIN=5.
+      ASK_RATE_PER_MIN: ${ASK_RATE_PER_MIN:-20}
+      ASK_RATE_GLOBAL_PER_MIN: ${ASK_RATE_GLOBAL_PER_MIN:-120}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"  # Linux; Docker Desktop provides it already
+    # No "ports": the backend is reachable only through the web container.
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c",
+             "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/health')"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 15s
+
+  web:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile.prod
+      args:
+        VITE_UI_SCHEMATIC: ${VITE_UI_SCHEMATIC:-true}
+    ports:
+      - "${WEB_PORT:-8080}:80"
+    depends_on:
+      backend:
+        condition: service_healthy
+    restart: unless-stopped

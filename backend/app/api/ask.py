@@ -4,15 +4,16 @@ from __future__ import annotations
 
 import time
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends
 
+from app.api.ratelimit import limit_ask
 from app.models.ask import AskAnswer, AskRequest, AskResponse, AskRunRequest
 from app.nl import pipeline
 
 router = APIRouter()
 
 
-@router.post("/ask", response_model=AskResponse)
+@router.post("/ask", response_model=AskResponse, dependencies=[Depends(limit_ask)])
 async def ask(body: AskRequest) -> AskResponse:
     """Understand the question and say what would run. Nothing is executed here."""
     return await pipeline.ask(body)

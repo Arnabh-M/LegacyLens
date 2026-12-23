@@ -21,6 +21,12 @@ export function friendlyMessage(status: number, detail = "", path = ""): string 
     return "We can't reach the LegacyLens server. Is Docker running? (./tasks.ps1 up)";
   if (status === 401)
     return "Neo4j refused the connection. Check the address, user name and password.";
+  if (status === 403 && path.startsWith("/connect"))
+    return "This online copy only uses its own demo database. To connect to yours, run LegacyLens locally.";
+  if (status === 429) {
+    const wait = /(\d+) s/.exec(detail)?.[1];
+    return `That's a lot of questions in a minute. Try again in ${wait ? `${wait} seconds` : "a moment"}.`;
+  }
   if (status === 404) return "That item isn't in the graph any more. It may have been reloaded.";
   if (status === 422)
     return path.startsWith("/connect")

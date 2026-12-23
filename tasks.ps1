@@ -1,4 +1,4 @@
-# LegacyLens task runner for Windows. Usage: ./tasks.ps1 <up|down|logs|seed|test|lint|demo|check|reset>
+# LegacyLens task runner for Windows. Usage: ./tasks.ps1 <up|down|logs|seed|test|lint|demo|check|reset|prod|prod-down>
 # Mirrors the Makefile — keep both in sync.
 param([Parameter(Position = 0)][string]$Task = "help")
 $ErrorActionPreference = "Stop"
@@ -44,5 +44,10 @@ switch ($Task) {
     }
     "check" { Invoke-Step "docker compose exec -T backend python -m scripts.demo_check" }
     "reset" { Invoke-Step "docker compose down -v" }
-    default { Write-Host "Usage: ./tasks.ps1 <up|down|logs|seed|test|lint|demo|check|reset>" }
+    "prod" {
+        Invoke-Step "docker compose -f docker-compose.prod.yml up -d --build"
+        Write-Host "Production build: http://localhost:8080"
+    }
+    "prod-down" { Invoke-Step "docker compose -f docker-compose.prod.yml down" }
+    default { Write-Host "Usage: ./tasks.ps1 <up|down|logs|seed|test|lint|demo|check|reset|prod|prod-down>" }
 }

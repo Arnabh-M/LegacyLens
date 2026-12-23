@@ -6,7 +6,7 @@ afterEach(() => vi.unstubAllGlobals());
 
 describe("friendlyMessage", () => {
   it("speaks human, never shows codes", () => {
-    for (const s of [0, 401, 404, 422, 500, 503, 504]) {
+    for (const s of [0, 401, 404, 422, 429, 500, 503, 504]) {
       const msg = friendlyMessage(s);
       expect(msg).not.toMatch(/\b\d{3}\b/);
       expect(msg.length).toBeGreaterThan(20);
@@ -17,6 +17,14 @@ describe("friendlyMessage", () => {
   });
   it("explains a bad connect address", () => {
     expect(friendlyMessage(422, "", "/connect")).toMatch(/bolt:\/\//);
+  });
+  it("explains that a hosted copy can't connect elsewhere", () => {
+    expect(friendlyMessage(403, "", "/connect")).toMatch(/run LegacyLens locally/);
+  });
+  it("says how long to wait when questions are rate limited", () => {
+    expect(friendlyMessage(429, "Too many questions in a minute. Try again in 12 s.", "/ask"))
+      .toMatch(/12 seconds/);
+    expect(friendlyMessage(429)).toMatch(/a moment/);
   });
 });
 

@@ -7,6 +7,7 @@ from urllib.parse import urlparse
 
 from fastapi import APIRouter, HTTPException, Query
 
+from app.config import get_settings
 from app.db import driver, queries
 from app.db.graphio import LABELS, check_rel_types
 from app.models.graph import (
@@ -35,6 +36,9 @@ async def connect(body: ConnectRequest) -> ConnectResponse:
         await driver.connect_from_settings()
         database = driver.get_database()
     else:
+        if get_settings().hosted:  # D-081: one shared server must not be repointed by a visitor
+            raise HTTPException(403, "This hosted copy only connects to its own database. "
+                                     "Run LegacyLens locally to connect to yours.")
         if not (body.uri and body.user and body.password):
             raise HTTPException(422, "uri, user and password are required (or send demo: true)")
         if urlparse(body.uri).scheme not in ALLOWED_SCHEMES:
