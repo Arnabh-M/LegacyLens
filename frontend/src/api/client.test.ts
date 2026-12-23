@@ -26,6 +26,11 @@ describe("friendlyMessage", () => {
       .toMatch(/12 seconds/);
     expect(friendlyMessage(429)).toMatch(/a moment/);
   });
+  it("passes on the verify endpoint's own sentences, but not raw field errors", () => {
+    expect(friendlyMessage(404, "There is no program named FOO in this database.", "/verify")).toMatch(/FOO/);
+    expect(friendlyMessage(422, '[{"loc":["body","reason"]}]', "/verify")).toMatch(/10\+ characters/);
+    expect(friendlyMessage(500, "Traceback", "/verify")).not.toMatch(/Traceback/);
+  });
 });
 
 describe("request", () => {

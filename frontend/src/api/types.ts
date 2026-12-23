@@ -126,6 +126,41 @@ export interface ImpactSummary {
   text: string;
 }
 
+export type ActionBucket = "must_change" | "must_test" | "safe" | "manual_audit";
+
+export interface ActionItem {
+  id: string; // the node to select (the `?` node for an unresolved call)
+  name: string;
+  label: string;
+  reason: string;
+  evidence: string[];
+  confidence: "certain" | "inferred" | "unresolved";
+  riskScore: number | null;
+}
+
+/** Who signs the change off (D-077): 1 routine, 2 review, 3 controlled. */
+export interface ApprovalTier {
+  level: 1 | 2 | 3;
+  name: string;
+  approver: string;
+  reasons: string[]; // the ones that set the level come first
+  sensitive: string[]; // sensitive fields and columns the change reaches
+}
+
+/** The traffic-light action list (D-076): red, amber, green, manual audit. */
+export interface ActionPlan {
+  basis: "generic" | "field";
+  mustChange: ActionItem[];
+  mustTest: ActionItem[];
+  safe: ActionItem[];
+  manualAudit: ActionItem[];
+  rules: Partial<Record<ActionBucket, string>>;
+  certainLinks: number;
+  totalLinks: number;
+  confidencePct: number; // rounded down: a guess never shows as 100%
+  tier?: ApprovalTier; // optional so older fixtures still type-check
+}
+
 export interface ImpactResult extends GraphPayload {
   start: GraphNode;
   mode: "generic" | "field";
@@ -133,6 +168,9 @@ export interface ImpactResult extends GraphPayload {
   risk: RiskBreakdown | null;
   /** Phase 8: next questions, each a vetted template that runs at once (D-065). */
   followUps: string[];
+  /** Always sent by the API; optional here so older fixtures and cached results still type-check. */
+  actions?: ActionPlan;
+  verified?: VerifiedCall[]; // D-078: calls an expert resolved (optional for older fixtures)
 }
 
 export interface ChecklistItem {
@@ -182,7 +220,31 @@ export interface FieldImpactResult extends ImpactResult {
 export interface ImpactHop { hop: number; of: number; nodes: GraphNode[]; edges: GraphEdge[]; truncated: boolean }
 
 /** SSE `unresolved` event. */
-export interface UnresolvedEvent { unresolved: UnresolvedCall[]; nodes: GraphNode[]; edges: GraphEdge[] }
+export interface UnresolvedEvent { unresolved: UnresolvedCall[]; verified?: VerifiedCall[]; nodes: GraphNode[]; edges: GraphEdge[] }
+
+// ---- Expert verification (D-078). Mirrors backend/app/models/verify.py.
+export interface VerifyRequest {
+  unknownId: string; // the `?` node, e.g. Unknown:U001
+  target: string; // program name
+  expert: string;
+  reason: string;
+}
+
+/** A call an expert resolved: now a certain link carrying who, when and why. */
+export interface VerifiedCall {
+  source: string;
+  target: string;
+  hint: string;
+  evidence: string;
+  expert: string;
+  reason: string;
+  verifiedAt: string; // ISO 8601, UTC
+}
+
+export interface VerifyResult extends VerifiedCall {
+  database: string;
+  riskRefreshed: boolean;
+}
 
 /** SSE `summary` event: the full result without nodes/edges (the hops already carried them). */
 export type ImpactSummaryEvent = ImpactResult | FieldImpactResult;

@@ -10,6 +10,7 @@ from pydantic import BaseModel
 
 from app.models.graph import GraphEdge, GraphNode, UnresolvedCall
 from app.models.impact import ImpactHop, ImpactSummary
+from app.models.verify import VerifiedCall
 
 # Projections used by the impact queries (labels/rel types are never taken from the request).
 NODE_B = "b{.*, _label: labels(b)[0]}"
@@ -36,6 +37,7 @@ class Collector:
         self.nodes: dict[str, GraphNode] = {start.id: start}
         self.edges: dict[str, GraphEdge] = {}
         self.unresolved: dict[str, UnresolvedCall] = {}
+        self.verified: list[VerifiedCall] = []  # calls an expert resolved (D-078)
 
     def add_node(self, node: GraphNode) -> bool:
         if node.id in self.nodes:

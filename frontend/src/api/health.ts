@@ -9,6 +9,8 @@ export interface Health {
   llmModel: string | null;
   /** Phase 9: the startup warm-up has planned every query shape (the first clicks are fast). */
   warm: boolean;
+  /** D-078: a hosted copy refuses writes, so "Verify as expert" is hidden there. */
+  readOnly?: boolean;
 }
 
 export async function fetchHealth(): Promise<Health> {

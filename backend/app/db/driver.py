@@ -1,8 +1,9 @@
-"""Neo4j async driver lifecycle and read-only query helper.
+"""Neo4j async driver lifecycle and query helpers.
 
 All app queries go through `run_read`, which:
   * executes inside a READ transaction (Neo4j refuses writes there), and
   * applies the configured timeout.
+The one exception is expert verification (D-078), which uses `run_write`.
 Parameters are always passed separately from the Cypher text (never concatenated).
 """
 
@@ -101,6 +102,25 @@ async def run_read_records(cypher: str, params: dict[str, Any], max_records: int
 
     async with get_driver().session(database=_database) as session:
         return await session.execute_read(work)
+
+
+async def run_write(statements: list[tuple[str, dict[str, Any]]],
+                    timeout: float | None = None) -> list[list[dict[str, Any]]]:
+    """The only write path (D-078): run parameterised statements in ONE write transaction, with
+    the read timeout unless told otherwise. All succeed or none do. Used only by expert
+    verification (app/db/verify.py), never by Ask, templates or LLM queries (run_read)."""
+    timeout = timeout or get_settings().query_timeout_s
+
+    @unit_of_work(timeout=timeout)
+    async def work(tx: Any) -> list[list[dict[str, Any]]]:
+        out = []
+        for cypher, params in statements:
+            result = await tx.run(cypher, params)
+            out.append([r.data() async for r in result])
+        return out
+
+    async with get_driver().session(database=_database) as session:
+        return await session.execute_write(work)
 
 
 async def explain(cypher: str, params: dict[str, Any]) -> dict[str, Any] | None:

@@ -106,7 +106,8 @@ def plant_story(ctx: Ctx) -> None:
 
     field_uid = uid("Field", demo.field)
     for table, col in demo.columns:
-        c = skeleton.add_column(ctx, table, col, "DECIMAL(10,0)")
+        c = skeleton.add_column(ctx, table, col, "DECIMAL(10,0)",
+                                **skeleton.sensitive(demo.field))
         g.add_rel("MAPS_TO", field_uid, c, evidence=f"DCLGEN/{table}.cpy:7")
 
     for name, rel, table, conf in TABLE_ACCESS:

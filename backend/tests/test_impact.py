@@ -69,6 +69,44 @@ def test_field_impact_checklist_and_shape(client: TestClient) -> None:
     assert 0.8 < d["summary"]["certainShare"] < 1
 
 
+def test_field_impact_action_plan_matches_the_demo_story(client: TestClient) -> None:
+    """D-076: red 25, amber 5 programs + 4 jobs + 2 transactions, green 0, audit 2."""
+    d = post(client, "/api/field-impact", FIELD)
+    a = d["actions"]
+    assert a["basis"] == "field"
+    assert len(a["mustChange"]) == 25 and len(a["safe"]) == 0 and len(a["manualAudit"]) == 2
+    labels = Counter(i["label"] for i in a["mustTest"])
+    assert labels == {"Program": 5, "Job": 4, "Transaction": 2}
+    edges = Counter(e["confidence"] for e in d["edges"])
+    assert a["totalLinks"] == sum(edges.values()) and a["certainLinks"] == edges["certain"]
+    assert a["confidencePct"] == edges["certain"] * 100 // sum(edges.values())
+    ids = {n["id"] for n in d["nodes"]}
+    assert all(i["id"] in ids for b in ("mustChange", "mustTest", "manualAudit") for i in a[b])
+
+
+def test_field_impact_approval_tier_is_controlled(client: TestClient) -> None:
+    """D-077: the account number is sensitive and 2 calls are unresolved, so tier 3."""
+    t = post(client, "/api/field-impact", FIELD)["actions"]["tier"]
+    assert (t["level"], t["approver"]) == (3, "Change board")
+    assert "CUST-ACCT-NO" in t["sensitive"]
+    assert {s.split(".")[0] for s in t["sensitive"] if "." in s} == \
+        {"ACCT_BAL", "CUST_MASTER", "TXN_HIST"}  # its three mapped columns
+    assert t["reasons"][0].startswith("Reaches sensitive data")
+    assert any("2 calls couldn't be resolved" in r for r in t["reasons"])
+    assert any("30 programs to change or re-test" in r for r in t["reasons"])
+
+
+def test_generic_impact_action_plan(client: TestClient) -> None:
+    d = post(client, "/api/impact", {"nodeId": "Program:ACCTUPD", "maxDepth": 2})
+    a = d["actions"]
+    assert a["basis"] == "generic" and [i["id"] for i in a["mustChange"]] == ["Program:ACCTUPD"]
+    reached = {n["id"] for n in d["nodes"]
+               if n["label"] in ("Program", "Job", "Transaction") and n["hop"]}
+    assert {i["id"] for i in a["mustTest"]} == reached
+    assert a["safe"] == [] and len(a["manualAudit"]) == len(d["unresolved"])
+    assert a["tier"]["level"] in (1, 2, 3) and a["tier"]["reasons"]
+
+
 def test_field_impact_by_node_id_and_change_types(client: TestClient) -> None:
     d = post(client, "/api/field-impact", {"nodeId": "Field:CUST-ACCT-NO", "changeType": "rename"})
     assert d["changeType"] == "rename" and d["counts"]["programsUsing"] == 25

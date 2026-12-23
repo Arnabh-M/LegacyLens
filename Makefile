@@ -1,5 +1,5 @@
 # LegacyLens task runner (macOS/Linux). Windows: use ./tasks.ps1 <target> — keep both in sync.
-.PHONY: up down logs seed test lint demo check reset prod prod-down
+.PHONY: up down logs seed test lint demo check unverify reset prod prod-down
 
 up:        ## Start Neo4j, backend and frontend
 	docker compose up -d --build
@@ -34,6 +34,10 @@ demo:      ## Clean demo state: reseed, restart the API (fresh caches + warm-up)
 
 check:     ## Walk the demo script and time the BUILD_PLAN 14 targets, without reseeding
 	docker compose exec -T backend python -m scripts.demo_check
+
+unverify:  ## Between rehearsals: undo expert verifications (D-078), restart for fresh caches
+	docker compose exec -T backend python -m scripts.unverify
+	docker compose restart backend
 
 reset:     ## Stop and DELETE all Neo4j data
 	docker compose down -v

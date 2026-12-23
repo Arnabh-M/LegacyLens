@@ -10,6 +10,7 @@ import pytest
 
 from generator.context import Ctx
 from generator.generate import build, generate
+from loader.load import _convert
 
 FIELD, COPYBOOK = "Field:CUST-ACCT-NO", "Copybook:CUSTREC"
 
@@ -113,6 +114,20 @@ def test_call_graph_is_layered_and_acyclic(ctx: Ctx) -> None:
     calls = [r for r in rels(ctx, "CALLS") if r["to_uid"] in order]
     assert all(order[r["from_uid"]] < order[r["to_uid"]] for r in calls)
     assert {p.tier for p in ctx.progs.values()} == set(range(6))
+
+
+def test_sensitive_fields_and_their_columns(ctx: Ctx) -> None:
+    """D-077: identity and money fields are sensitive, and so is every column they map to.
+    Anything else leaves the property out (absent = not sensitive)."""
+    fields, columns = ctx.g.nodes["Field"], ctx.g.nodes["Column"]
+    assert fields[FIELD].get("sensitive") is True
+    assert "sensitive" not in fields["Field:SQLCODE"]
+    flagged = {u for u, f in fields.items() if f.get("sensitive")}
+    assert 0 < len(flagged) < len(fields) / 2
+    for r in rels(ctx, "MAPS_TO"):
+        assert columns[r["to_uid"]].get("sensitive", False) == (r["from_uid"] in flagged)
+    assert _convert({"uid": "x", "sensitive": "True"})["sensitive"] is True
+    assert "sensitive" not in _convert({"uid": "x", "sensitive": ""})
 
 
 def test_deterministic(tmp_path: Path) -> None:

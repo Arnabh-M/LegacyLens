@@ -19,6 +19,12 @@ export function friendlyMessage(status: number, detail = "", path = ""): string 
     return "That took too long, so we stopped waiting. Try again, or pick something smaller.";
   if (status === 0)
     return "We can't reach the LegacyLens server. Is Docker running? (./tasks.ps1 up)";
+  if (path.startsWith("/verify") && status >= 400 && status < 500) {
+    // The verify endpoint's own messages are written for people (D-078); field errors are not.
+    if (status === 422 && (!detail || detail.startsWith("[")))
+      return "Check the form: a program name, your name (2+ characters) and a reason (10+ characters, one line).";
+    if (detail) return detail;
+  }
   if (status === 401)
     return "Neo4j refused the connection. Check the address, user name and password.";
   if (status === 403 && path.startsWith("/connect"))

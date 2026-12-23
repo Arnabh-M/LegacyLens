@@ -159,6 +159,17 @@ ATTRIBUTES: list[tuple[str, str]] = [
 ]
 
 
+# Attributes that hold customer identity or money (D-077): their fields, and the columns they
+# map to, get `sensitive=true`, which raises a change to them to approval tier 3.
+SENSITIVE_ATTRIBUTES = ("ACCT-NO", "CUST-ID", "BAL-AMT", "AVAIL-BAL", "NAME", "ADDR-LINE1",
+                        "EMAIL", "PHONE-NO")
+
+
+def is_sensitive(field: str) -> bool:
+    """CUST-ACCT-NO, LN-CUST-ID, CUST-NAME: true. CUST-STAT-CD, USER-ID: false."""
+    return any(field == a or field.endswith("-" + a) for a in SENSITIVE_ATTRIBUTES)
+
+
 def pic_for(kind: str) -> tuple[str, int, str]:
     """PIC kind -> (PIC clause, storage length in bytes, DB2 column type)."""
     if kind == "amt":

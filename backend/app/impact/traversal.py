@@ -15,9 +15,11 @@ from app.config import get_settings
 from app.db.driver import run_read
 from app.db.graphio import NotFound, parse_id, to_edge, to_node
 from app.db.queries import risk_breakdown
+from app.impact import actions, tier
 from app.impact.collect import EDGE_R, NODE_B, Collector, unresolved_from
 from app.models.graph import GraphEdge, GraphNode
 from app.models.impact import ImpactHop, ImpactResult, UnresolvedEvent
+from app.models.verify import VerifiedCall
 
 # (relationship, outgoing from the current node?, label of the next node or None for any)
 Step = tuple[str, bool, str | None]
@@ -130,11 +132,16 @@ async def stream(node_id: str, direction: str = "both", max_depth: int = 3,
             break
 
     yield await collect_unresolved(col)
+    summary = col.summary()
     yield ImpactResult(
         start=start, mode="generic", nodes=list(col.nodes.values()),
         edges=list(col.edges.values()), unresolved=list(col.unresolved.values()),
         truncated=truncated, totalAvailable=len(col.nodes) + cut,
-        summary=col.summary(), risk=risk_breakdown(start.props))
+        summary=summary, risk=risk_breakdown(start.props),
+        actions=tier.with_tier(actions.for_generic(start, col.nodes.values(), col.edges,
+                                                   col.unresolved.values(), summary.maxHop),
+                               col.nodes.values()),
+        verified=col.verified)
 
 
 async def collect_unresolved(col: Collector) -> UnresolvedEvent:
@@ -142,6 +149,7 @@ async def collect_unresolved(col: Collector) -> UnresolvedEvent:
     programs = [n.id for n in col.nodes.values() if n.label == "Program"]
     if not programs:
         return UnresolvedEvent()
+    col.verified = [VerifiedCall(**r) for r in await run_read(Q_VERIFIED, {"ids": programs})]
     rows = await run_read(
         "MATCH (a:Program)-[r:CALLS]->(b:Unknown) WHERE a.uid IN $ids "
         f"RETURN a.uid AS from, a.name AS fromName, {NODE_B} AS n, {EDGE_R} AS e, "
@@ -159,7 +167,17 @@ async def collect_unresolved(col: Collector) -> UnresolvedEvent:
             links.append(edge)
         call = unresolved_from({**r, "from": r["fromName"]})
         col.unresolved[call.edgeId] = call
-    return UnresolvedEvent(unresolved=list(col.unresolved.values()), nodes=added, edges=links)
+    return UnresolvedEvent(unresolved=list(col.unresolved.values()), verified=col.verified,
+                           nodes=added, edges=links)
+
+
+# Calls an expert resolved (D-078), from the programs in a result: the audit trail.
+Q_VERIFIED = (
+    "MATCH (a:Program)-[r:CALLS]->(b:Program) WHERE a.uid IN $ids AND r.verified = true "
+    "RETURN a.name AS source, b.name AS target, coalesce(r.wasHint, r.wasName, '') AS hint, "
+    "coalesce(r.evidence, '') AS evidence, coalesce(r.verifiedBy, '') AS expert, "
+    "coalesce(r.verifyReason, '') AS reason, coalesce(r.verifiedAt, '') AS verifiedAt "
+    "ORDER BY a.name, b.name")
 
 
 async def run(node_id: str, direction: str, max_depth: int, rel_types: tuple[str, ...],

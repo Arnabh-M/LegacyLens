@@ -2,7 +2,7 @@ import { create } from "zustand";
 
 import { openImpactStream } from "../api/stream";
 import type {
-  ChangeType, GraphEdge, GraphNode, ImpactDirection, ImpactSummaryEvent, NodeLabel, UnresolvedCall,
+  ChangeType, GraphEdge, GraphNode, ImpactDirection, ImpactSummaryEvent, NodeLabel, UnresolvedCall, VerifiedCall,
 } from "../api/types";
 import { emptyLayout, placeBand, type ImpactLayout } from "../components/impact/layout";
 
@@ -32,6 +32,8 @@ interface ImpactState {
   edges: Record<string, GraphEdge>;
   layout: ImpactLayout;
   unresolved: UnresolvedCall[];
+  /** Calls an expert resolved (D-078), made by programs in this result. */
+  verified: VerifiedCall[];
   result: ImpactSummaryEvent | null;
   error: string | null;
   truncated: boolean;
@@ -58,7 +60,7 @@ export const useImpact = create<ImpactState>()((set, get) => {
     set({
       params, status: "running", hop: 0, of: field ? Math.min(params.depth, 3) : params.depth,
       nodes: { [params.startId]: startNode }, edges: {}, layout: emptyLayout(params.startId),
-      unresolved: [], result: null, error: null, truncated: false,
+      unresolved: [], verified: [], result: null, error: null, truncated: false,
     });
     const live = () => id === runId; // ignore events from a run that was replaced or cancelled
     const add = (nodes: GraphNode[], edges: GraphEdge[]) => {
@@ -76,7 +78,7 @@ export const useImpact = create<ImpactState>()((set, get) => {
       ...(field ? { changeType: params.changeType, newPic: params.newPic } : {}),
     }, {
       hop: (e) => { if (!live()) return; set({ hop: e.hop, of: e.of, truncated: e.truncated }); add(e.nodes, e.edges); },
-      unresolved: (e) => { if (!live()) return; set({ unresolved: e.unresolved }); add(e.nodes, e.edges); },
+      unresolved: (e) => { if (!live()) return; set({ unresolved: e.unresolved, verified: e.verified ?? [] }); add(e.nodes, e.edges); },
       summary: (e) => {
         if (!live()) return;
         // The start node in the summary has its full properties (risk, summary text, ...).
@@ -89,7 +91,7 @@ export const useImpact = create<ImpactState>()((set, get) => {
 
   return {
     params: null, status: "done", hop: 0, of: 0, nodes: {}, edges: {}, layout: emptyLayout(""),
-    unresolved: [], result: null, error: null, truncated: false, focus: { ids: [], n: 0 },
+    unresolved: [], verified: [], result: null, error: null, truncated: false, focus: { ids: [], n: 0 },
     start: (start, patch = {}) => run({
       direction: "both", depth: 3, includeInferred: true, changeType: "length", newPic: "",
       ...(get().params ?? {}), // keep the user's last settings when tracing from another node

@@ -3,6 +3,8 @@ tables and columns (plus the containment relationships between them)."""
 
 from __future__ import annotations
 
+from typing import Any
+
 from generator import vocab
 from generator.context import Ctx, Prog
 from generator.graph import uid
@@ -105,7 +107,7 @@ def build_copybooks(ctx: Ctx) -> None:
             taken.add(fname)
             pic, length, _ = vocab.pic_for(kind)
             f = g.add_node("Field", fname, fname, pic=pic, length=length, copybook=cb,
-                           level="05", kind=kind)
+                           level="05", kind=kind, **sensitive(fname))
             g.add_rel("DEFINES", c, f, evidence=f"{cb}.cpy:{line}")
             names.append(fname)
             line += rng.randint(1, 3)
@@ -127,7 +129,7 @@ def build_tables(ctx: Ctx) -> None:
             if (table, col) in reserved or g.has_node(uid("Column", f"{table}.{col}")):
                 continue
             _, _, col_type = vocab.pic_for(g.node(uid("Field", fname))["kind"])
-            c = _add_column(ctx, t, table, col, col_type, line)
+            c = _add_column(ctx, t, table, col, col_type, line, **sensitive(fname))
             conf = "inferred" if rng.random() < 0.03 else "certain"
             g.add_rel("MAPS_TO", uid("Field", fname), c, confidence=conf,
                       evidence=f"DCLGEN/{table}.cpy:{line + 4}",
@@ -138,14 +140,21 @@ def build_tables(ctx: Ctx) -> None:
             line += 1
 
 
-def _add_column(ctx: Ctx, table_uid: str, table: str, col: str, col_type: str, line: int) -> str:
-    c = ctx.g.add_node("Column", f"{table}.{col}", col, type=col_type, table=table)
+def sensitive(field: str) -> dict[str, bool]:
+    """`sensitive=True` for identity and money fields; nothing otherwise, so the CSV cell is
+    empty and the loader leaves the property absent ("not sensitive")."""
+    return {"sensitive": True} if vocab.is_sensitive(field) else {}
+
+
+def _add_column(ctx: Ctx, table_uid: str, table: str, col: str, col_type: str, line: int,
+                **props: Any) -> str:
+    c = ctx.g.add_node("Column", f"{table}.{col}", col, type=col_type, table=table, **props)
     ctx.g.add_rel("HAS_COLUMN", table_uid, c, evidence=f"DDL/{table}.sql:{line}")
     return c
 
 
-def add_column(ctx: Ctx, table: str, col: str, col_type: str) -> str:
+def add_column(ctx: Ctx, table: str, col: str, col_type: str, **props: Any) -> str:
     """Used by the demo story to add its reserved columns."""
     t = uid("Table", table)
     line = 3 + len(ctx.g.out("HAS_COLUMN", t))
-    return _add_column(ctx, t, table, col, col_type, line)
+    return _add_column(ctx, t, table, col, col_type, line, **props)

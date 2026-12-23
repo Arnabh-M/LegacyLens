@@ -17,6 +17,7 @@ import time
 import httpx
 
 from app.db import driver
+from app.db import verify as db_verify
 from scripts.perf import Timing, measure
 from scripts.walk import Step, walk
 
@@ -52,6 +53,15 @@ def report_perf(timings: list[Timing]) -> bool:
     return all(t.ok for t in timings)
 
 
+async def leftover_verifications() -> int:
+    """Calls an expert verified during a rehearsal (D-078). The demo needs them unresolved."""
+    await driver.connect_from_settings()
+    try:
+        return await db_verify.count_verified()
+    finally:
+        await driver.close()
+
+
 async def perf(runs: int) -> list[Timing]:
     await driver.connect_from_settings()
     try:
@@ -69,6 +79,10 @@ def main() -> int:
     ap.add_argument("--no-perf", action="store_true", help="skip the performance timings")
     args = ap.parse_args()
 
+    left = asyncio.run(leftover_verifications())
+    print(f"\n  {'FAIL' if left else 'PASS'}  Expert verifications reset "
+          f"{'':12} {left} verified call(s) in the graph"
+          + (": run `make unverify` / `./tasks.ps1 unverify` (or `make demo`)" if left else ""))
     with httpx.Client(base_url=args.base, timeout=30) as http:
         if args.wait:
             wait_until_warm(http)
@@ -77,7 +91,7 @@ def main() -> int:
         print(f"  The API side of the demo took {time.perf_counter() - t0:.1f} s")
     perf_ok = True if args.no_perf else report_perf(asyncio.run(perf(args.runs)))
 
-    ok = steps_ok and perf_ok
+    ok = steps_ok and perf_ok and not left
     print("\nDEMO READY" if ok else "\nNOT READY: see FAIL above")
     return 0 if ok else 1
 

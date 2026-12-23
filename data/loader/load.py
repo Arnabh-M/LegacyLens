@@ -24,6 +24,7 @@ REL_TYPES = {"HAS_DOMAIN", "HAS_MODULE", "CONTAINS", "CALLS", "INCLUDES", "DEFIN
              "INVOKES"}
 INT_PROPS = {"loc", "startLine", "endLine", "length"}
 LIST_PROPS = {"candidates"}
+BOOL_PROPS = {"sensitive"}  # "true"/"True" -> true; empty -> absent (D-077)
 BATCH = 1000
 
 
@@ -45,6 +46,8 @@ def _convert(row: dict[str, str]) -> dict[str, Any]:
             continue  # absent property, not an empty string
         elif k in INT_PROPS:
             out[k] = int(v)
+        elif k in BOOL_PROPS:
+            out[k] = v.strip().lower() == "true"
         else:
             out[k] = v
     return out

@@ -7,6 +7,7 @@ from typing import Literal
 from pydantic import BaseModel, Field, model_validator
 
 from app.models.graph import GraphEdge, GraphNode, GraphPayload, RiskBreakdown, UnresolvedCall
+from app.models.verify import VerifiedCall
 
 Direction = Literal["up", "down", "both"]
 ChangeType = Literal["length", "type", "rename", "delete"]
@@ -51,6 +52,45 @@ class ImpactSummary(BaseModel):
     text: str = ""
 
 
+Bucket = Literal["must_change", "must_test", "safe", "manual_audit"]
+
+
+class ActionItem(BaseModel):
+    """One thing to act on in the action plan: a program, job, transaction or unresolved call."""
+    id: str  # the node to select when clicked (the `?` node for an unresolved call)
+    name: str
+    label: str
+    reason: str
+    evidence: list[str] = Field(default_factory=list)
+    confidence: Literal["certain", "inferred", "unresolved"] = "certain"
+    riskScore: int | None = None
+
+
+class ApprovalTier(BaseModel):
+    """Who has to sign the change off (D-077): 1 routine, 2 review, 3 controlled. Every reason
+    that applies is listed, the ones that set the level first."""
+    level: Literal[1, 2, 3] = 1
+    name: str = "Routine"
+    approver: str = "Peer review"
+    reasons: list[str] = Field(default_factory=list)
+    sensitive: list[str] = Field(default_factory=list)  # sensitive fields / columns reached
+
+
+class ActionPlan(BaseModel):
+    """The traffic-light action list (D-076), built only from what the result already holds:
+    red must change, amber must test, green safe, and manual audit for calls we couldn't follow."""
+    basis: Literal["generic", "field"] = "generic"
+    mustChange: list[ActionItem] = Field(default_factory=list)
+    mustTest: list[ActionItem] = Field(default_factory=list)
+    safe: list[ActionItem] = Field(default_factory=list)
+    manualAudit: list[ActionItem] = Field(default_factory=list)
+    rules: dict[Bucket, str] = Field(default_factory=dict)  # how each bucket was decided
+    certainLinks: int = 0
+    totalLinks: int = 0
+    confidencePct: int = 100  # floor(certain / total * 100): a guess never rounds up to 100
+    tier: ApprovalTier = Field(default_factory=ApprovalTier)
+
+
 class ImpactResult(GraphPayload):
     """GraphPayload (nodes carry `hop` + `direction`) plus the summary and the start's risk."""
     start: GraphNode
@@ -58,6 +98,8 @@ class ImpactResult(GraphPayload):
     summary: ImpactSummary = Field(default_factory=ImpactSummary)
     risk: RiskBreakdown | None = None
     followUps: list[str] = Field(default_factory=list)  # Phase 8: next questions (all vetted)
+    actions: ActionPlan = Field(default_factory=ActionPlan)
+    verified: list[VerifiedCall] = Field(default_factory=list)  # D-078: expert-resolved calls
 
 
 class ChecklistItem(BaseModel):
@@ -118,5 +160,6 @@ class ImpactHop(BaseModel):
 class UnresolvedEvent(BaseModel):
     """SSE `unresolved` event: every call we couldn't follow, plus any `?` nodes not yet sent."""
     unresolved: list[UnresolvedCall] = Field(default_factory=list)
+    verified: list[VerifiedCall] = Field(default_factory=list)  # calls an expert resolved
     nodes: list[GraphNode] = Field(default_factory=list)
     edges: list[GraphEdge] = Field(default_factory=list)

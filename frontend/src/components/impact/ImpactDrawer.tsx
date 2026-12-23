@@ -14,6 +14,7 @@ import { HonestyMeter } from "../ui/HonestyMeter";
 import { Button } from "../ui/Button";
 import { Term } from "../ui/Term";
 import { TypeBadge } from "../ui/TypeBadge";
+import { ActionBar } from "./ActionPlan";
 import { ImpactTabs } from "./ImpactTabs";
 
 export const DRAWER_SHUT = 52;
@@ -71,6 +72,7 @@ export function ImpactDrawer({ left, right, height, open, onToggle }: {
         </div>
       </header>
 
+      {open && status !== "error" && <ActionBar />}
       {open && (
         <div className="flex min-h-0 flex-1">
           <div className="flex w-[290px] shrink-0 flex-col gap-3 overflow-y-auto border-r border-line p-4">

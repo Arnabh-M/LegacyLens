@@ -7,8 +7,10 @@ import { isFieldMode, useImpact } from "../../../store/impact";
 import { useSession } from "../../../store/session";
 import { displayName } from "../../../theme/labels";
 import { unresolvedLetters } from "../../graph/schematic/drawing";
-import { honesty } from "../../impact/summary";
+import { candidates, honesty } from "../../impact/summary";
+import { VerifiedCalls, VerifyCall } from "../../impact/VerifyCall";
 import { ImpactTabs } from "../../impact/ImpactTabs";
+import { ActionBar, useActionFocus } from "../../impact/ActionPlan";
 import { IMPACT_EXPORTS } from "../../report/exports";
 import { ExportMenu } from "../../report/ExportMenu";
 import { FollowUps } from "../../ask/FollowUps";
@@ -55,7 +57,8 @@ export function useReach() {
 const NUM_COLOR = { up: "var(--sx-upstream)", down: "var(--sx-downstream)", none: "var(--sx-ink)" } as const;
 
 /** The impact drawer (GRAPH_UI_PROMPT §8): reach controls · what a change reaches + honesty meter ·
- * what we could not resolve + export. "Checklist" shows the classic checklist / test scope tabs. */
+ * what we could not resolve + export. The action bar (D-076) sits under the header; "Action plan"
+ * shows the four buckets with the test scope / reached / unresolved tabs. */
 export function SxImpactDrawer({ collapsed, onToggle }: { collapsed: boolean; onToggle: () => void }) {
   const p = useImpact((s) => s.params);
   const status = useImpact((s) => s.status);
@@ -64,6 +67,9 @@ export function SxImpactDrawer({ collapsed, onToggle }: { collapsed: boolean; on
   const role = useSession((s) => s.role) ?? "architect";
   const [view, setView] = useState<"summary" | "checklist">("summary");
   const reach = useReach();
+  // A click on a count in the action bar switches to the action plan.
+  const focus = useActionFocus((s) => s.n);
+  useEffect(() => { if (focus) setView("checklist"); }, [focus]);
   if (!p) return null;
   const field = isFieldMode(p);
 
@@ -82,7 +88,7 @@ export function SxImpactDrawer({ collapsed, onToggle }: { collapsed: boolean; on
         {!collapsed && (
           <span role="group" aria-label="Drawer view" className="sx-seg">
             <button type="button" aria-pressed={view === "summary"} onClick={() => setView("summary")}>Summary</button>
-            <button type="button" aria-pressed={view === "checklist"} onClick={() => setView("checklist")}>Checklist</button>
+            <button type="button" aria-pressed={view === "checklist"} onClick={() => setView("checklist")}>Action plan</button>
           </span>
         )}
         <ExportMenu items={IMPACT_EXPORTS} disabled={!result || status === "running"} why={status === "running" ? "Wait for the trace to finish" : "Nothing to export yet"} />
@@ -97,6 +103,7 @@ export function SxImpactDrawer({ collapsed, onToggle }: { collapsed: boolean; on
   return (
     <section aria-label="Impact analysis" data-tour="impact" className="flex h-full flex-col bg-[var(--sx-surface)]">
       {header}
+      {!collapsed && status !== "error" && <ActionBar />}
       <div className={`min-h-0 flex-1 ${collapsed ? "hidden" : view === "summary" ? "flex" : "hidden"}`}>
         <Reach field={field} />
         <Reaches />
@@ -225,8 +232,10 @@ export function Honesty({ edges }: { edges: Pick<GraphEdge, "confidence">[] }) {
 
 function Unresolved() {
   const unresolved = useImpact((s) => s.unresolved);
+  const verified = useImpact((s) => s.verified);
   const edges = useImpact((s) => s.edges);
   const nodes = useImpact((s) => s.nodes);
+  const status = useImpact((s) => s.status);
   const letters = unresolvedLetters(unresolved, edges);
   return (
     <div className="flex w-[372px] shrink-0 flex-col gap-2 overflow-y-auto overflow-x-hidden px-5 py-2.5">
@@ -236,7 +245,8 @@ function Unresolved() {
         const target = edges[u.edgeId]?.target;
         const reason = target && typeof nodes[target]?.props.reason === "string" ? (nodes[target]!.props.reason as string) : "Target chosen at run time.";
         return (
-          <button key={u.edgeId} type="button" onClick={() => target && useGraph.getState().select(target)}
+          <div key={u.edgeId} className="flex flex-col gap-1.5">
+          <button type="button" onClick={() => target && useGraph.getState().select(target)}
             className="flex items-center gap-2.5 border border-[var(--sx-ink)] bg-[var(--sx-flag-tint)] px-2.5 py-1.5 text-left hover:bg-[var(--sx-surface-alt)]">
             <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden className="shrink-0">
               <polygon points="9,1 17,9 9,17 1,9" style={{ fill: "var(--sx-flag)", stroke: "var(--sx-ink)", strokeWidth: 1.2 }} />
@@ -247,8 +257,11 @@ function Unresolved() {
               <span className="block text-[10.5px] text-[var(--sx-ink-muted)]">{reason} Evidence {u.evidence}</span>
             </span>
           </button>
+          {status === "done" && target && <VerifyCall call={u} unknownId={target} candidates={candidates(nodes[target])} />}
+          </div>
         );
       })}
+      <VerifiedCalls calls={verified} />
     </div>
   );
 }

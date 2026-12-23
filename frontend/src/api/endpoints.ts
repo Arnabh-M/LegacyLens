@@ -2,7 +2,7 @@ import { request } from "./client";
 import type {
   AskAnswer, AskRequest, AskResponse, AskRunRequest, ComponentCard, ConnectRequest, ConnectResponse,
   ExplainRequest, Explanation, FieldImpactRequest, FieldImpactResult, GraphPayload, ImpactRequest, ImpactResult, NodeDetail,
-  MatrixLink, MatrixPayload, SchemaSummary, SearchHit,
+  MatrixLink, MatrixPayload, SchemaSummary, SearchHit, VerifyRequest, VerifyResult,
 } from "./types";
 
 const enc = encodeURIComponent;
@@ -37,6 +37,9 @@ export const api = {
     request<MatrixPayload>("/matrix", { params: module ? { module } : {} }),
   matrixLinks: (source: string, target: string) =>
     request<MatrixLink[]>("/matrix/links", { params: { source, target } }),
+  /** The only write (D-078): an expert resolves one unresolved call. */
+  verify: (body: VerifyRequest) =>
+    request<VerifyResult>("/verify", { method: "POST", body, timeoutMs: 90_000 }), // + risk refresh
 };
 
 /** TanStack Query keys, kept in one place so cache hits line up. */

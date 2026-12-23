@@ -93,6 +93,14 @@
 
 @keyframes ll-fade-up { from { opacity: 0; transform: translateY(6px); } }
 .ll-enter { animation: ll-fade-up 180ms ease-out; }
+/* The action plan's traffic strip grows in from the left once the result arrives (D-076). */
+@keyframes ll-grow { from { transform: scaleX(0); } }
+.ll-grow { animation: ll-grow 600ms ease-out both; transform-origin: left; }
+/* Traffic-light text colour, passed as --tone (not an inline `color`, which the Schematic
+   workspace turns to ink on purpose for per-type colours). */
+.ll-tone { color: var(--tone); }
+/* Manual audit = unresolved: dotted, like unresolved links everywhere else. */
+.ll-dotted-fill { background: repeating-linear-gradient(90deg, var(--ll-text) 0 2px, transparent 2px 4px); }
 
 }
 

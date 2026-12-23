@@ -17,6 +17,7 @@ from typing import Any
 
 from app.db.driver import run_read
 from app.db.graphio import BadId, NotFound, parse_id, to_edge, to_node
+from app.impact import actions, tier
 from app.impact.collect import EDGE_R, NODE_B, Collector, plural
 from app.impact.traversal import collect_unresolved
 from app.models.graph import GraphEdge, GraphNode
@@ -258,12 +259,15 @@ def _result(col: Collector, change: ChangeType, new_pic: str | None,
         text += f" {c.unresolved} call{'' if c.unresolved == 1 else 's'} couldn't be resolved."
     checklist.sort(key=lambda i: (ORDER[i.tag], -(i.riskScore or 0), i.name))
     start = col.start
+    plan = tier.with_tier(actions.for_field(start.name, CHANGE_TEXT[change], checklist, scope,
+                                            col.unresolved.values(), col.edges),
+                          col.nodes.values())
     return FieldImpactResult(
         start=start, nodes=list(col.nodes.values()), edges=list(col.edges.values()),
         unresolved=list(col.unresolved.values()), totalAvailable=len(col.nodes),
         summary=col.summary(text), changeType=change,
         pic=str(start.props["pic"]) if start.props.get("pic") else None, newPic=new_pic,
-        counts=counts, checklist=checklist, testScope=scope)
+        counts=counts, checklist=checklist, testScope=scope, actions=plan, verified=col.verified)
 
 
 def _includers(col: Collector) -> set[str]:

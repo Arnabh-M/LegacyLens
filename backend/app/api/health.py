@@ -31,4 +31,5 @@ async def health() -> dict:
         "llmProvider": s.llm_provider if s.llm_enabled else None,
         "llmModel": s.llm_model if s.llm_enabled else None,
         "warm": Warm.done,  # the first clicks are fast (`make demo` waits for this)
+        "readOnly": s.hosted,  # D-078: a hosted copy refuses expert verification (the only write)
     }

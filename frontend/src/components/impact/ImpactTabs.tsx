@@ -1,16 +1,18 @@
 import { CircleHelp, ClipboardCheck, ListTree, PlayCircle } from "lucide-react";
 import { useEffect, useState } from "react";
 
-import type { ChangeTag, FieldImpactResult, GraphNode } from "../../api/types";
+import type { FieldImpactResult, GraphNode } from "../../api/types";
 import { useGraph } from "../../store/graph";
 import { isFieldMode, useImpact } from "../../store/impact";
 import { useSession } from "../../store/session";
 import { LABELS, displayName, namesFor } from "../../theme/labels";
 import { Term } from "../ui/Term";
 import { Tech } from "../ui/TypeBadge";
-import { TAG_STYLE, TAG_TEXT, byHop, candidates, countTags } from "./summary";
+import { ActionBuckets, useActionFocus } from "./ActionPlan";
+import { byHop, candidates } from "./summary";
+import { VerifiedCalls, VerifyCall } from "./VerifyCall";
 
-type Tab = "checklist" | "scope" | "affected" | "unresolved";
+type Tab = "actions" | "scope" | "affected" | "unresolved";
 
 /** Select an item everywhere (side panel) and bring it into view on the impact map. */
 function pick(id: string) {
@@ -23,15 +25,20 @@ export function ImpactTabs() {
   const unresolved = useImpact((s) => s.unresolved);
   const result = useImpact((s) => s.result) as FieldImpactResult | null;
   const field = isFieldMode(p);
+  const actions = { id: "actions" as const, label: "Action plan", icon: ClipboardCheck };
   const tabs: { id: Tab; label: string; icon: typeof ListTree; count?: number }[] = field
-    ? [{ id: "checklist", label: "Checklist", icon: ClipboardCheck, count: result?.checklist?.length },
+    ? [actions,
        { id: "scope", label: "Test scope", icon: PlayCircle, count: result?.testScope?.length },
        { id: "affected", label: "Reached", icon: ListTree },
        { id: "unresolved", label: "Couldn't resolve", icon: CircleHelp, count: unresolved.length }]
-    : [{ id: "affected", label: "Reached", icon: ListTree },
+    : [actions,
+       { id: "affected", label: "Reached", icon: ListTree },
        { id: "unresolved", label: "Couldn't resolve", icon: CircleHelp, count: unresolved.length }];
   const [tab, setTab] = useState<Tab>(tabs[0]!.id);
   useEffect(() => { if (!tabs.some((t) => t.id === tab)) setTab(tabs[0]!.id); }, [field]); // eslint-disable-line react-hooks/exhaustive-deps
+  // A click on a count in the action bar opens the plan.
+  const focus = useActionFocus((s) => s.n);
+  useEffect(() => { if (focus) setTab("actions"); }, [focus]);
 
   return (
     <div className="flex h-full flex-col">
@@ -45,51 +52,11 @@ export function ImpactTabs() {
         ))}
       </div>
       <div role="tabpanel" className="min-h-0 flex-1 overflow-y-auto px-4 py-3">
-        {tab === "checklist" && <Checklist />}
+        {tab === "actions" && <ActionBuckets />}
         {tab === "scope" && <Scope />}
         {tab === "affected" && <Affected />}
         {tab === "unresolved" && <Unresolved />}
       </div>
-    </div>
-  );
-}
-
-function Checklist() {
-  const result = useImpact((s) => s.result) as FieldImpactResult | null;
-  const [only, setOnly] = useState<ChangeTag | null>(null);
-  if (!result?.checklist) return <Waiting what="the checklist" />;
-  const counts = countTags(result.checklist);
-  const rows = result.checklist.filter((i) => !only || i.tag === only);
-  return (
-    <div className="grid gap-2">
-      <div className="flex flex-wrap items-center gap-1.5 text-xs">
-        {(Object.keys(TAG_TEXT) as ChangeTag[]).filter((t) => counts[t]).map((t) => (
-          <button key={t} type="button" aria-pressed={only === t} title={TAG_TEXT[t].hint} onClick={() => setOnly(only === t ? null : t)}
-            className={`rounded-full border px-2 py-0.5 font-semibold ${TAG_STYLE[t]} ${only === t ? "bg-raised" : ""}`}>
-            {TAG_TEXT[t].label} · {counts[t]}
-          </button>
-        ))}
-        <span className="text-muted">Programs that only include the copybook are listed apart from those that use the field.</span>
-      </div>
-      <table className="w-full text-left text-[13px]">
-        <thead className="text-xs text-muted">
-          <tr><th className="py-1 pr-3 font-medium">Action</th><th className="pr-3 font-medium">Program</th><th className="pr-3 font-medium">Why</th><th className="font-medium">Evidence</th></tr>
-        </thead>
-        <tbody>
-          {rows.map((i) => (
-            <tr key={i.id} className="cursor-pointer border-t border-line align-top hover:bg-raised" onClick={() => pick(i.id)}>
-              <td className="py-1.5 pr-3"><span className={`whitespace-nowrap rounded-full border px-2 py-px text-[11px] font-semibold ${TAG_STYLE[i.tag]}`}>{TAG_TEXT[i.tag].label}</span></td>
-              <td className="pr-3">
-                <button type="button" className="font-mono font-semibold hover:text-accent-text" onClick={(e) => { e.stopPropagation(); pick(i.id); }}>{i.name}</button>
-                {i.riskScore !== null && <span className="ml-1.5 text-xs text-muted">risk {i.riskScore}</span>}
-                {i.confidence === "inferred" && <span className="ml-1.5 text-xs text-warn">inferred</span>}
-              </td>
-              <td className="pr-3 text-muted">{i.reason}</td>
-              <td className="whitespace-nowrap font-mono text-xs text-muted">{i.evidence[0]}{i.evidence.length > 1 ? ` +${i.evidence.length - 1}` : ""}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
     </div>
   );
 }
@@ -150,12 +117,13 @@ function NodeChip({ n, role }: { n: GraphNode; role: "business" | "architect" | 
 
 function Unresolved() {
   const unresolved = useImpact((s) => s.unresolved);
+  const verified = useImpact((s) => s.verified);
   const edges = useImpact((s) => s.edges);
   const nodes = useImpact((s) => s.nodes);
   const status = useImpact((s) => s.status);
   if (!unresolved.length)
     return status === "running" ? <Waiting what="the unresolved calls" />
-      : <p className="text-muted">Every call in this result was resolved. Nothing is hidden.</p>;
+      : <div className="grid gap-3"><p className="text-muted">Every call in this result was resolved. Nothing is hidden.</p><VerifiedCalls calls={verified} /></div>;
   return (
     <div className="grid gap-2">
       <p className="flex items-center gap-1.5 text-[13px] text-muted">
@@ -167,7 +135,7 @@ function Unresolved() {
           const maybe = candidates(target);
           const reason = typeof target?.props.reason === "string" ? target.props.reason : "";
           return (
-            <li key={u.edgeId}>
+            <li key={u.edgeId} className="grid gap-1.5">
               <button type="button" onClick={() => target && pick(target.id)}
                 className="w-full rounded-[10px] border border-danger/40 bg-raised px-3 py-2 text-left hover:border-danger">
                 <span className="flex flex-wrap items-center gap-2">
@@ -181,10 +149,12 @@ function Unresolved() {
                   {maybe.length ? <>Possible targets: <span className="font-mono">{maybe.join(", ")}</span></> : <span className="text-muted">No candidate found statically.</span>}
                 </span>
               </button>
+              {status === "done" && target && <VerifyCall call={u} unknownId={target.id} candidates={maybe} />}
             </li>
           );
         })}
       </ul>
+      <VerifiedCalls calls={verified} />
     </div>
   );
 }
