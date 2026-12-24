@@ -19,6 +19,8 @@ dist/
 # generated
 data/seed/*
 !data/seed/.gitkeep
+data/raw/
+data/seed_carddemo/
 .tmp/
 
 # local tooling

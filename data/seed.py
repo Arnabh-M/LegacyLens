@@ -1,6 +1,6 @@
 """One-shot, idempotent seed: generate -> wipe -> constraints -> load -> GDS -> precompute.
 
-    python seed.py [--seed 42]
+    python seed.py [--seed 42] [--source synthetic|carddemo]
 
 Reads NEO4J_URI / NEO4J_USER / NEO4J_PASSWORD / NEO4J_DATABASE from the environment, so the
 same command seeds local Docker or Aura.
@@ -16,8 +16,11 @@ from pathlib import Path
 
 from neo4j.exceptions import ClientError
 
+from fetch_carddemo import DEFAULT_DEST as CARDDEMO_DIR
+from fetch_carddemo import fetch as fetch_carddemo
 from generator.generate import generate
 from loader import load
+from parser.cobol_parser import parse_directory
 
 HERE = Path(__file__).resolve().parent
 CYPHER = HERE / "cypher"
@@ -39,12 +42,26 @@ def gds_available(drv, db: str) -> bool:
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--seed", type=int, default=42)
+    ap.add_argument("--source", choices=["synthetic", "carddemo"], default="synthetic")
     args = ap.parse_args()
     t0 = time.perf_counter()
 
-    seed_dir = HERE / "seed"
-    generate(args.seed, seed_dir)
-    log.info("1/5 generated CSVs in %s", seed_dir)
+    if args.source == "carddemo":
+        if not CARDDEMO_DIR.exists() or not any(CARDDEMO_DIR.iterdir()):
+            try:
+                fetch_carddemo(CARDDEMO_DIR)
+            except Exception as exc:
+                raise SystemExit(
+                    f"Could not fetch CardDemo ({exc}). Run 'python fetch_carddemo.py' "
+                    f"with network access or place the repo in {CARDDEMO_DIR}."
+                ) from exc
+        seed_dir = HERE / "seed_carddemo"
+        parse_directory(CARDDEMO_DIR, seed_dir, system_name="CARDDEMO")
+        log.info("1/5 parsed CardDemo COBOL/Copybook/JCL/CSD/DDL CSVs into %s", seed_dir)
+    else:
+        seed_dir = HERE / "seed"
+        generate(args.seed, seed_dir)
+        log.info("1/5 generated CSVs in %s", seed_dir)
 
     drv, db = load.driver_from_env()
     try:
