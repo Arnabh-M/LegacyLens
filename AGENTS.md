@@ -1,0 +1,213 @@
+# AGENTS.md — LegacyLens Repository Audit & Developer Guide
+
+> **Rule for agents:** Keep claims strictly grounded in observed code. Do not invent endpoints, schema fields, or test counts.
+
+---
+
+## Living Handoff & Update Protocol (For All AI Agents)
+
+- **Read first:** Read `AGENTS.md` at the start of every session and verify live files on disk before editing.
+- **No fabrication:** Never invent endpoints, schema fields, file paths, or test counts.
+- **Plan & approve:** Always present a brief implementation plan and wait for human approval before modifying code.
+- **One item at a time:** Implement only one approved queue item per cycle—finish, run tests/lint, and sync `AGENTS.md` before briefing the next item.
+- **Hard invariants:**
+  - Never break `backend/app/db/verify.py` or `backend/app/nl/validator.py`.
+  - Keep synthetic dataset tests (`data/tests/`, `backend/tests/`, `frontend/src/**/*.test.ts`) passing.
+  - Never post to public GitHub APIs (NDA rule — PR analysis/comments must stay strictly dry-run / local).
+  - Never fabricate metrics, risk scores, or confidence numbers.
+  - Keep ClearPath dialects labeled `Planned`.
+  - Never run destructive commands (`make reset`, `docker compose down -v`) without explicit human approval.
+- **Mandatory post-task sync:** After finishing any approved task and running tests/lint, update `AGENTS.md` before finishing the turn (Repo Snapshot, Feature Status Matrix, API/Frontend/Data Contracts, Master Implementation Queue checkboxes + real test results, and `NEXT UP`).
+
+---
+
+## 1. Repo Snapshot
+
+- **Branch:** `main`
+- **HEAD:** `48fee9c` — `integrated database of neo4j`
+- **Recent commits (`git log`):**
+  - `48fee9c` `integrated database of neo4j`
+  - `5067132` `Add action checklist, approval tier and expert verification`
+  - `133d634` `Revert: Schematic workspace is the default UI again`
+  - `660e378` `Classic workspace UI by default; Schematic is opt-in (VITE_UI_SCHEMATIC=true)`
+  - `7cf4cd5` `Basic security changes`
+  - `22c0faa` `Updated README`
+  - `027ec6a`..`b5a635e` Schematic UI (`SchematicMap`, `SxWorkspace`, `SxImpactDrawer`, etc.)
+  - `3cb1620` `Home page` / `d4d53d4` `Landing Page`
+  - `fa593a2` `LegacyLens prototype: knowledge-graph explorer for legacy COBOL on Neo4j`
+- **Git status:** Clean on tracked files; `package-lock.json` (89 B, untracked) exists at repo root.
+- **Planning/Decision docs:** `docs/`, `BUILD_PLAN*`, `DECISIONS*`, and `CLAUDE.md` are **NOT FOUND** in the repository. Decision IDs referenced in code comments reach **`D-083`** (`docker-compose.prod.yml`, `frontend/nginx.conf`).
+
+---
+
+## 2. Stack, Runbook & Commands
+
+### Verified Tech Stack
+- **Frontend (`frontend/package.json`):** React `^18.3.1`, TypeScript `~5.6.3`, Vite `^6.0.0`, Tailwind CSS `^4.0.0`, Zustand `^5.0.0`, `@tanstack/react-query` `^5.59.0`, Cytoscape `^3.35.0` + `cytoscape-fcose` `^2.2.0`, `lucide-react` `^0.460.0`; tests via `vitest ^3.0.0`; lint via `eslint ^9.15.0`.
+- **Backend (`backend/pyproject.toml`):** Python `>=3.11` (Docker uses `python:3.12-slim`), FastAPI `>=0.115`, Uvicorn `>=0.30`, Pydantic `>=2.7`, `pydantic-settings >=2.3`, `neo4j >=5.20`, `cachetools >=5.3`, `rapidfuzz >=3.9`, `httpx >=0.27`, `sse-starlette >=2.1`; dev tools: `pytest >=8`, `pytest-asyncio >=0.23`, `ruff >=0.5`.
+- **Database (`docker-compose.yml`):** `neo4j:5-community` (ports `7474`, `7687`). Note: `NEO4J_PLUGINS: '["graph-data-science"]'` is currently **commented out** in `docker-compose.yml` (`# disabled: container cannot reach graphdatascience.ninja`), so local Docker falls back to module-based communities (`03_gds_fallback.cypher`) unless GDS is present.
+- **Production Compose (`docker-compose.prod.yml`):** `backend/Dockerfile.prod` + `frontend/Dockerfile.prod` (`nginx.conf`, port `${WEB_PORT:-8080}:80`), `HOSTED="true"`, `ASK_RATE_PER_MIN` (default `20`), `ASK_RATE_GLOBAL_PER_MIN` (default `120`), requires `backend/prod.env`.
+
+### Exact Commands (`Makefile` & `tasks.ps1`)
+| Target | `Makefile` (macOS/Linux) | `tasks.ps1` (Windows) | Purpose |
+|---|---|---|---|
+| `up` | `make up` | `./tasks.ps1 up` | `docker compose up -d --build` (Frontend `:5173`, API `:8000`, Neo4j `:7474`) |
+| `down` | `make down` | `./tasks.ps1 down` | `docker compose down` (keeps volumes) |
+| `logs` | `make logs` | `./tasks.ps1 logs` | `docker compose logs -f --tail=100` |
+| `seed` | `make seed` | `./tasks.ps1 seed` | `docker compose exec -T -w /data-src backend python seed.py` |
+| `test` | `make test` | `./tasks.ps1 test` | Seeds DB, then runs `pytest` (`data` + `backend`) and `npm test` (`frontend`) |
+| `lint` | `make lint` | `./tasks.ps1 lint` | `ruff check .` (`data` + `backend`), `npm run lint` & `npm run typecheck` (`frontend`) |
+| `demo` | `make demo` | `./tasks.ps1 demo` | Reseeds, restarts `backend`, runs `python -m scripts.demo_check --wait` |
+| `check` | `make check` | `./tasks.ps1 check` | Runs `python -m scripts.demo_check` without reseeding |
+| `unverify` | `make unverify` | `./tasks.ps1 unverify` | Runs `python -m scripts.unverify` and restarts `backend` |
+| `reset` | `make reset` | `./tasks.ps1 reset` | **Destructive:** `docker compose down -v` (deletes Neo4j data) |
+| `prod` | `make prod` | `./tasks.ps1 prod` | `docker compose -f docker-compose.prod.yml up -d --build` (`:8080`) |
+| `prod-down` | `make prod-down` | `./tasks.ps1 prod-down` | `docker compose -f docker-compose.prod.yml down` |
+
+---
+
+## 3. Verified Feature Status Matrix
+
+| Feature | Status | Verified Evidence & Gaps |
+|---|---|---|
+| **Core prototype (Phases 0–9) & lenses** | **DONE** | Backend `api/core.py`, `api/impact.py`, `api/lenses.py`, `api/ask.py`, `api/explain.py`, `api/health.py`. Frontend `LensView.tsx` + `GraphLens.tsx` (**5 lenses**: `graph` / `SchematicMap.tsx`, `table` `TableLens.tsx`, `matrix` `MatrixLens.tsx`, `lineage` `LineageLens.tsx`, `cards` `CardsLens.tsx`), plus `LandingPage.tsx`, `ConnectScreen.tsx`, `RolePicker.tsx`, `Tour.tsx`, `SearchBox.tsx`, `HonestyMeter.tsx`. |
+| **Traffic-light checklist & action bar** | **DONE** | `backend/app/impact/actions.py` (`for_field`, `for_generic`, `audit_items`) regroups into `mustChange`, `mustTest`, `safe`, `manualAudit`. UI in `frontend/src/components/impact/ActionPlan.tsx` (`ActionBar`, `BucketMark`) and `SxImpactDrawer.tsx`. |
+| **Approval tier badge & `sensitive` flag** | **DONE** | `backend/app/impact/tier.py` (`decide`, `with_tier`, `is_sensitive` → Tier 1 `Routine`, Tier 2 `Review`, Tier 3 `Controlled`). `sensitive` set in `data/generator/skeleton.py`, `data/generator/demo_story.py`, `data/parser/cobol_parser.py`, loaded via `BOOL_PROPS` in `data/loader/load.py`. UI badge in `ActionPlan.tsx`. |
+| **Verify as Expert write path & `unverify` reset** | **DONE** | `POST /api/verify` in `backend/app/api/verify.py` (wired in `main.py` line 158; blocked when `hosted=True`). Neo4j write transaction + `04_precompute.cypher` refresh in `backend/app/db/verify.py` (`verify`, `unverify_all`, `count_verified`). UI in `frontend/src/components/impact/VerifyCall.tsx`. Reset via `backend/scripts/unverify.py` (`make unverify`). |
+| **Markdown / report export** | **PARTIAL** | `frontend/src/components/report/report.ts` (`impactReport`, `testScopeReport`), `answer.ts` (`answerReport`), `ExportMenu.tsx`, `exports.ts`. **Missing:** `report.ts` does **not** include `actions.tier` (approval tier), `verified` calls audit trail, or unified `ActionPlan` traffic-light headings (it only renders `r.checklist` in field mode). |
+| **Analyze PR (diff/PR impact + cached diff fallback)** | **NOT STARTED** | Searched `backend/app/` and `frontend/src/`; no PR/diff analysis endpoint, parser, or UI exists. |
+| **Crash recovery guide** | **NOT STARTED** | Searched `backend/app/` and `frontend/src/`; not found. |
+| **Junk finder (orphans / dead code)** | **PARTIAL** | `backend/app/templates/orphans.py` provides the `orphans` NL template (`POST /api/ask`). **Missing:** No dedicated Junk Finder UI view or standalone endpoint. |
+| **Compliance / audit log** | **NOT STARTED** | No compliance module or audit-log endpoint/UI (`VerifiedCall` audit trail on `ImpactResult` is part of `verify`, not a standalone compliance log). |
+| **MCP bridge / AI-agent context export** | **NOT STARTED** | Searched `backend/app/` and `frontend/src/`; no MCP server, bridge, or agent-context export exists. |
+| **Visuals polish (animated lineage, "Why 78?" risk bar, lens restyle)** | **PARTIAL** | `"Why {risk.score}?"` 6-factor bar is **DONE** in `frontend/src/components/panel/RiskBreakdown.tsx`. Schematic UI restyle (`SchematicMap.tsx`, `SxWorkspace.tsx`, `schematic.css`, `UI_SCHEMATIC=true` in `flags.ts`) is **DONE**. **Missing:** `LineageLens.tsx` is a static SVG Sankey diagram with no animation. |
+| **Source viewer (COBOL snippet + GitHub line links + dataset badge)** | **PARTIAL** | `backend/app/models/graph.py` defines `NodeDetail.source: str | None = None` and `data/parser/cobol_parser.py` emits `snippet` on `BusinessRule` CSVs. **Missing:** `queries.py` does not query/populate `source`, `load.py` does not special-case snippets, and no frontend source viewer, GitHub line-link builder, or dataset badge exists. |
+| **AWS CardDemo parser & synthetic/real dataset toggle (`D-039`)** | **PARTIAL** | CLI parser & fetcher are **DONE**: `data/seed.py` (`--source {synthetic,carddemo}`), `data/parser/cobol_parser.py`, `data/fetch_carddemo.py`. **Missing:** No runtime UI or backend API toggle to switch datasets (`ConnectScreen.tsx` connects to Neo4j URIs; `Seed` is CLI-only). |
+| **Cross-copybook shadow-field detection** | **NOT STARTED** | Searched `data/` and `backend/`; not found. |
+| **Other features in recent commits** | **DONE** | **Landing Page** (`frontend/src/components/landing/LandingPage.tsx`, `Particles.tsx`, `TechText.tsx` from `d4d53d4`/`3cb1620`). **Hosted-mode & Rate Limiting** (`backend/app/config.py` `hosted`, `ask_rate_per_min`, `ask_rate_global_per_min`; `backend/app/api/ratelimit.py` `SlidingWindow`, `limit_ask` on `POST /api/ask`; `docker-compose.prod.yml`; `frontend/nginx.conf` from `7cf4cd5`). **Schematic Workspace** (`SxWorkspace.tsx`, `SxCanvas.tsx`, `SxTopBar.tsx`, `SxLeftRail.tsx`, `SxRightPanel.tsx`, `SxImpactDrawer.tsx`, `SxInterpretation.tsx`). |
+
+---
+
+## 4. Exact Data & Graph Contract (Verbatim from Code)
+
+### CSV Filenames & Exact Headers (`data/seed/` & `data/parser/cobol_parser.py`)
+**Nodes (`nodes_<Label>.csv`):**
+- `nodes_BusinessRule.csv`: `uid,name,domain,text` *(note: `cobol_parser.py` also includes `,snippet`)*
+- `nodes_Column.csv`: `uid,name,sensitive,table,type`
+- `nodes_Copybook.csv`: `uid,name,domain,file`
+- `nodes_Domain.csv`: `uid,name,description`
+- `nodes_Field.csv`: `uid,name,copybook,kind,length,level,pic,sensitive`
+- `nodes_Job.csv`: `uid,name,member,schedule`
+- `nodes_Module.csv`: `uid,name,description,domain`
+- `nodes_Paragraph.csv`: `uid,name,endLine,program,startLine`
+- `nodes_Program.csv`: `uid,name,domain,file,loc,module,summary,type`
+- `nodes_System.csv`: `uid,name,description`
+- `nodes_Table.csv`: `uid,name,domain,schema`
+- `nodes_Transaction.csv`: `uid,name,description`
+- `nodes_Unknown.csv`: `uid,name,candidates,hint,kind,reason`
+
+**Relationships (`rels_<TYPE>.csv`):**
+- `rels_CALLS.csv`: `from_uid,to_uid,confidence,evidence,reason,paragraph`
+- `rels_READS.csv`: `from_uid,to_uid,confidence,evidence,reason,paragraph`
+- `rels_WRITES.csv`: `from_uid,to_uid,confidence,evidence,reason,paragraph`
+- `rels_RUNS.csv`: `from_uid,to_uid,confidence,evidence,reason,step`
+- `rels_USES_FIELD.csv`: `from_uid,to_uid,confidence,evidence,reason,mode`
+- `rels_CONTAINS.csv`, `rels_DEFINES.csv`, `rels_GOVERNS.csv`, `rels_HAS_COLUMN.csv`, `rels_HAS_DOMAIN.csv`, `rels_HAS_MODULE.csv`, `rels_IMPLEMENTED_IN.csv`, `rels_INCLUDES.csv`, `rels_INVOKES.csv`, `rels_MAPS_TO.csv`: `from_uid,to_uid,confidence,evidence,reason`
+
+### `uid` Format & Constraints (`data/cypher/01_constraints.cypher`)
+- `uid` format: `"<Label>:<key>"` (split on `:` in `load.py` to infer endpoint labels).
+- Uniqueness on `uid` for all 13 labels (`system_uid`..`unknown_uid`).
+- Uniqueness on `name` for 9 labels (`domain_name`, `module_name`, `program_name`, `copybook_name`, `field_name`, `table_name`, `rule_name`, `job_name`, `transaction_name`; `Paragraph` and `Column` names can repeat).
+- Full-text index `entityNames` on `Program|Field|Table|Column|Copybook|BusinessRule|Module|Domain|Job|Transaction` (`[n.name, n.text]`).
+- Range indexes: `program_risk` (`Program.riskScore`), `module_community` (`Module.communityId`), `column_name` (`Column.name`), `paragraph_name` (`Paragraph.name`).
+
+### Loader Type Conversions (`data/loader/load.py`)
+- `INT_PROPS = {"loc", "startLine", "endLine", "length"}`
+- `LIST_PROPS = {"candidates"}` (split on `"|"`, empty items dropped)
+- `BOOL_PROPS = {"sensitive"}` (`"true"`/`"True"` → `True`; empty cell → property omitted)
+- Empty cells (`v == ""`) for any non-list property are omitted (absent property, not empty string).
+
+### `Unknown` & Edge Contract (`backend/app/db/verify.py`)
+- `Unknown` node: `uid`, `name`, `hint`, `kind`, `reason`, `candidates` (list).
+- Unresolved `CALLS` edge: `confidence = 'unresolved'`, `evidence`, `paragraph`, `reason`.
+- When verified via `POST /api/verify`: creates `(p)-[n:CALLS]->(t)` with `confidence = 'certain'`, `verified = true`, `verifiedBy`, `verifiedAt`, `verifyReason`, and snapshot props (`wasUnknown`, `wasName`, `wasHint`, `wasKind`, `wasUnknownReason`, `wasCandidates`, `wasReason`), deletes the unresolved edge and orphaned `Unknown` node, then re-runs `04_precompute.cypher` and clears caches.
+
+### `sensitive` Flag Usage
+- Optional boolean on `Field` and `Column` (`tier.py`: missing = not sensitive). Set for identity/money fields in `skeleton.py` / `cobol_parser.py` and propagated to mapped `Column`s. Triggers **Tier 3 (Controlled)** in `tier.py`.
+
+### Precomputed by `03_gds*` & `04_precompute.cypher` (Parsers Must NOT Precompute These)
+- `03_gds.cypher` / `03_gds_fallback.cypher`: `Program.communityId`, `System.communityMethod` (`'louvain'` or `'module'`).
+- `04_precompute.cypher`: renumbers `communityId`, sets `Module.communityId`, `Module.programCount`, `Domain.programCount`, `Domain.moduleCount`; builds `(:Module)-[:DEPENDS_ON {weight, certainCount, inferredCount, unresolvedCount, confidence, evidence}]->(:Module)`; computes `Program` risk properties: `fanIn`, `fanOut`, `unresolvedOut`, `maxDepth`, `rulesTouched`, `sharedTableWrites`, `riskFanIn`, `riskFanOut`, `riskDepth`, `riskRules`, `riskSharedWrites`, `riskUnresolved`, `riskScore` (0–100), `riskBand` (`high` >=70, `medium` >=40, `low` <40).
+
+### `data/seed.py` Flow
+1. Parses `--seed` (default `42`) and `--source` (`synthetic` or `carddemo`, default `synthetic`).
+2. Either generates CSVs into `data/seed/` or fetches/parses CardDemo into `data/seed_carddemo/`.
+3. Wipes Neo4j → runs `01_constraints.cypher` → `load_csvs` → `03_gds.cypher` (or `03_gds_fallback.cypher` on `ClientError`) → `04_precompute.cypher`.
+
+---
+
+## 5. Backend API & Frontend Surface Inventory
+
+### Backend Endpoints (`backend/app/main.py` prefix `/api`)
+| Method & Path | File & Handler | Verified Purpose |
+|---|---|---|
+| `GET /api/health` | `api/health.py` → `health` | Neo4j reachability, LLM status, `warm`, `readOnly` (`hosted`) |
+| `POST /api/connect` | `api/core.py` → `connect` | Connect to demo or custom Neo4j/Aura (blocked if `hosted=True`) |
+| `GET /api/schema` | `api/core.py` → `get_schema` | Node labels, relationship types, counts |
+| `GET /api/search` | `api/core.py` → `search` | RapidFuzz + fulltext entity search |
+| `GET /api/overview` | `api/core.py` → `overview` | Domain or module-level overview graph |
+| `GET /api/expand/{node_id}` | `api/core.py` → `expand` | Children of a Domain/Module/Program |
+| `GET /api/neighbors/{node_id}` | `api/core.py` → `neighbors` | Incoming/outgoing neighbors |
+| `POST /api/edges` | `api/core.py` → `edges` | Edges between visible node IDs |
+| `GET /api/node/{node_id}` | `api/core.py` → `node` | Node detail + 6-factor risk breakdown |
+| `POST /api/impact` | `api/impact.py` → `impact` | Generic multi-hop impact (`maxDepth<=5`, `actions`, `tier`) |
+| `POST /api/field-impact` | `api/impact.py` → `field_impact` | 3-hop field/`newPic` impact + checklist + `actions` + `tier` |
+| `GET /api/impact/stream` | `api/impact.py` → `impact_stream` | SSE stream (`hop`, `unresolved`, `summary`, `done`) |
+| `POST /api/cards` | `api/lenses.py` → `cards` | Knowledge cards for given UIDs |
+| `GET /api/matrix` | `api/lenses.py` → `matrix` | Module or program dependency matrix |
+| `GET /api/matrix/links` | `api/lenses.py` → `matrix_links` | Program-level links behind a matrix cell |
+| `POST /api/ask` | `api/ask.py` → `ask` | Rate-limited NL intent router (13 templates + Text-to-Cypher) |
+| `POST /api/ask/run` | `api/ask.py` → `ask_run` | Executes stored interpretation or template with edited params |
+| `POST /api/explain` | `api/explain.py` → `explain` | Grounded AI or rule-based explanation (`business` / `developer`) |
+| `POST /api/verify` | `api/verify.py` → `verify_call` | Expert resolution of `Unknown` call (blocked if `hosted=True`) |
+
+### Main Frontend Surface (`frontend/src/`)
+- **Entry & Flows (`App.tsx`):** `LandingPage.tsx` → `ConnectScreen.tsx` → `RolePicker.tsx` → `Workspace.tsx` (dispatches `SxWorkspace.tsx` when `UI_SCHEMATIC` is true).
+- **Lenses (`components/lenses/LensView.tsx`):** `GraphLens.tsx` / `schematic/SchematicMap.tsx`, `TableLens.tsx`, `MatrixLens.tsx`, `LineageLens.tsx`, `CardsLens.tsx`.
+- **Impact & Verify (`components/impact/` & `layout/schematic/`):** `ImpactDrawer.tsx` / `SxImpactDrawer.tsx`, `BandCanvas.tsx`, `ActionPlan.tsx`, `VerifyCall.tsx`, `ImpactTabs.tsx`.
+- **Ask & Explain (`components/ask/`, `components/explain/`, `components/panel/`):** `AskBar.tsx`, `AnswerDrawer.tsx`, `InterpretationCard.tsx`, `ParamEditor.tsx`, `CypherPanel.tsx`, `ExplanationPanel.tsx`, `NodePanel.tsx`, `RiskBreakdown.tsx`, `HonestyMeter.tsx`.
+- **Exports (`components/report/`):** `ExportMenu.tsx`, `report.ts`, `answer.ts`.
+
+---
+
+## 6. Protected Paths, Guardrails & Hardcoded Test Assertions
+
+### Protected Paths & Guardrails
+- **Write path (`backend/app/db/verify.py`, `backend/app/api/verify.py`):** The ONLY write endpoint (`POST /api/verify`). Rejects writes when `Settings.hosted` is `True` (`403`). All queries use `driver.run_write` with parameterised Cypher.
+- **Read-only Cypher validator (`backend/app/nl/validator.py`):** 8 static checks (`MAX_CHARS=3000`, blanks strings/comments, blocks `CREATE/MERGE/DELETE/SET/DROP/...`, blocks `apoc./dbms./gds./db./genai./tx.`, requires read start + `RETURN`, schema allow-list, bounded var-len paths, `LIMIT <= 300`) + live `EXPLAIN` plan check rejecting write operators.
+- **Hosted & Rate-limit guards (`backend/app/config.py`, `api/core.py`, `api/ratelimit.py`):** `hosted=True` blocks custom `POST /api/connect` (`403`) and `POST /api/verify` (`403`). `limit_ask` enforces per-client and global sliding-window limits on `POST /api/ask` (`429` + `Retry-After`).
+
+### Hardcoded Synthetic-Dataset Assertions
+- **`data/tests/test_generator.py` & `data/tests/test_seeded_db.py`:** Assert `seed=42`, `Field:CUST-ACCT-NO` (`PIC 9(10)`), `Copybook:CUSTREC` (`30` includers, `25` field users, `3` tables `ACCT_BAL`/`CUST_MASTER`/`TXN_HIST`, `6` rules, `4` jobs `DAILY-RECON`/`EOM-STMT`/`NIGHTLY-POST`/`WEEKLY-CUST-SYNC`, `2` unresolved calls), `Program:ACCTUPD` as top fan-in hub, `LNCALC01 -> LNACCT01 -> ACCTINQ -> CUST_MASTER` (3 hops), and `3000..4000` total nodes.
+- **`backend/scripts/walk.py` (`demo_check.py` / `backend/tests/test_demo_check.py`):** Asserts `7` Domains, `Domain:ACCOUNTS` → `Module:ACCOUNTS-CORE` → `Program:ACCTUPD` (`riskScore == 78`, top `high_risk`), and `Field:CUST-ACCT-NO` impact counts `(25, 3, 6, 4, 2)` with checklist `(25, 5)` and `testScope == 6`.
+- **`frontend/src/components/tour/steps.ts`:** Hardcodes `TOUR_QUESTION = "What is affected if CUST-ACCT-NO changes length?"` and `TOUR_PROGRAM = "Program:ACCTUPD"`.
+
+### Hardcoded `"DB2"` Strings (Relevant for VSAM / CardDemo)
+- Backend prompts/templates/cards/glossary hardcode `"DB2"` in: `backend/app/templates/field_usage.py`, `field_impact.py`, `backend/app/nl/text2cypher.py`, `pipeline.py`, `fewshots.py`, `backend/app/db/graphio.py`, `queries.py`, `cards.py`, `backend/app/impact/field.py`, `backend/app/explain/rules.py`, `service.py`.
+- Frontend UI hardcodes `"DB2"` in: `RolePicker.tsx`, `ConnectScreen.tsx`, `LandingPage.tsx`, `SidePanel.tsx`, `panel/summary.ts`, `theme/glossary.ts`, `theme/labels.ts`.
+
+---
+
+## Master Implementation Queue (Pending Team Approval)
+
+- [ ] **Item 1 — Markdown Export Gaps & Explain Rate Limiting:** Update `frontend/src/components/report/report.ts` to include `actions.tier` (Tier 1/2/3 + reasons + sensitive fields), `verified` calls audit trail, and unified `ActionPlan` traffic-light headings; add rate-limiting on `POST /api/explain` (`backend/app/api/explain.py`, `ratelimit.py`).
+- [ ] **Item 2 — Dataset Badge, `"DB2"` Copy Generalization & Dataset-Aware Tests (`D-039`):** Expose active dataset status/badge (`synthetic` vs. `carddemo`), generalize hardcoded `"DB2"` strings across `backend/app/` and `frontend/src/` for VSAM/CardDemo compatibility, and make `backend/scripts/walk.py` / `demo_check.py` / story tests dataset-aware.
+- [ ] **Item 3 — CardDemo Parser Polish (`data/parser/cobol_parser.py`):** Note: literal `CALL '...'` / `EXEC CICS LINK|XCTL PROGRAM('...')` (`certain`) and single-line variable `CALL <var>` / `EXEC CICS` `PROGRAM(<var>)` (`inferred` / `Unknown`) are already parsed. Remaining gaps: verify dynamic `CALL` / `EXEC CICS LINK|XCTL` edges pointing to `Unknown` nodes emit `confidence = 'unresolved'` (matching `backend/app/db/verify.py`), handle multi-line `CALL` statements and cross-program `MOVE` propagation, add cross-copybook shadow-field detection, and standardize optional source metadata columns to camelCase (`sourceFile`, `startLine`, `endLine`, `sourceUrl`) to match existing `INT_PROPS` in `data/loader/load.py`.
+- [ ] **Item 4 — COBOL Source Viewer (`GET /api/node/{node_id}` + Right Panel):** Populate `NodeDetail.source` (`backend/app/models/graph.py`, `db/queries.py`) from bundled CardDemo snippets, render a source snippet viewer with highlighted line and commit-pinned GitHub permalink in `NodePanel.tsx` / `SxRightPanel.tsx`.
+- [ ] **Item 5 — Analyze PR (Dry-Run Diff Impact):** Add in-app GitHub diff / pasted diff parser + offline cached CardDemo diff fallback, rendering a GitHub-style audit comment preview with **Copy Markdown** (strictly dry-run; never post to public GitHub APIs).
+- [ ] **Item 6 — Crash Recovery Guide:** Compute downstream impacted jobs/transactions and an ordered safe restart sequence for a `Table` or `Job` (`backend/app/impact/`, `frontend/src/components/impact/`).
+- [ ] **Item 7 — Junk Finder UI & Compliance/Audit Log:** Build a dedicated dead-code/orphans UI view reusing `backend/app/templates/orphans.py`, plus a read-only query & expert-verification compliance/audit log with JSON/Markdown export.
+- [ ] **Item 8 — MCP Bridge (`legacylens-mcp`):** Add a read-only local FastMCP server exposing 3 tools (`get_grounded_context`, `get_impact_and_blindspots`, `check_change_gate`)—whose responses instruct coding agents to pause and request human verification on Tier 3 or unresolved edges—plus a UI **"Copy MCP Context"** button.
+- [ ] **Item 9 — Visuals Polish (`LineageLens.tsx`):** Add subtle animated directional flow to the Sankey SVG in `frontend/src/components/lenses/LineageLens.tsx` (honoring `prefers-reduced-motion`).
+
+**NEXT UP:** Pending team review & approval
