@@ -1,5 +1,6 @@
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Crosshair, FolderClosed, FolderOpen, Network, Waypoints, X } from "lucide-react";
+import { Check, Copy, Crosshair, FolderClosed, FolderOpen, Network, Waypoints, X } from "lucide-react";
 
 import { errorText } from "../../api/client";
 import { api, qk } from "../../api/endpoints";
@@ -20,6 +21,7 @@ import { Tech, TypeBadge } from "../ui/TypeBadge";
 import { Neighbours } from "./Neighbours";
 import { RiskBadge, RiskBreakdown } from "./RiskBreakdown";
 import { SourceViewer } from "./SourceViewer";
+import { formatMcpContext } from "./mcp";
 import { summarize } from "./summary";
 
 export function NodePanel({ id, actions }: { id: string; actions: GraphActions }) {
@@ -44,6 +46,7 @@ function Detail({ d, actions, onClose }: { d: NodeDetail; actions: GraphActions;
   const mapProps = useGraph((s) => s.view.nodes[d.node.id]?.props);
   const impactOn = useImpact((s) => s.params !== null);
   const impactStart = useImpact((s) => s.params?.startId);
+  const [mcpCopied, setMcpCopied] = useState(false);
   const { card } = d;
   // The map's copy may carry aggregates (riskMax, programCount) that the detail call doesn't.
   const node = { ...d.node, props: { ...mapProps, ...d.node.props } };
@@ -99,6 +102,16 @@ function Detail({ d, actions, onClose }: { d: NodeDetail; actions: GraphActions;
           else void actions.reveal(node.id);
         }}>
           <Crosshair className="h-4 w-4" /> {impactOn || !onMap ? "Show on map" : "Focus"}
+        </Button>
+        <Button size="sm" tone="ghost" onClick={async () => {
+          try {
+            await navigator.clipboard.writeText(formatMcpContext(d));
+            setMcpCopied(true);
+            setTimeout(() => setMcpCopied(false), 1500);
+          } catch { /* clipboard blocked */ }
+        }}>
+          {mcpCopied ? <Check className="h-4 w-4 text-ok" /> : <Copy className="h-4 w-4" />}
+          {mcpCopied ? "Copied MCP" : "Copy MCP Context"}
         </Button>
       </div>
 
