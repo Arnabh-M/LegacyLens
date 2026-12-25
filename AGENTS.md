@@ -24,8 +24,9 @@
 ## 1. Repo Snapshot
 
 - **Branch:** `main`
-- **HEAD:** `3506794` — `Add read-only legacylens-mcp bridge and Copy MCP Context action`
+- **HEAD:** `eaaaedd` — `Add Junk Finder UI and read-only Compliance Audit Log`
 - **Recent commits (`git log`):**
+  - `eaaaedd` `Add Junk Finder UI and read-only Compliance Audit Log`
   - `3506794` `Add read-only legacylens-mcp bridge and Copy MCP Context action`
   - `3bf2f8c` `Add dry-run Analyze PR diff impact endpoint and dialog`
   - `d9bc2a6` `Add COBOL source viewer and safe local source resolver`
@@ -228,4 +229,6 @@
 - [x] **Item 8 — MCP Bridge (`legacylens-mcp`):** Added decoupled read-only stdio MCP server (`mcp/legacylens_mcp/server.py`, `client.py`, `mcp/pyproject.toml`, `mcp/README.md`, `mcp/tests/test_server.py`) exposing `get_grounded_context`, `get_impact_and_blindspots`, and `check_change_gate` (with URL-encoded `node_id`, separate `unresolvedCount`/`manualAuditCount`, `requiresHumanVerification`, and `PAUSE` `agentDirective` on Tier 3 or unresolved calls; works with `mcp` v2 `MCPServer` and v1 `FastMCP` fallback), plus **"Copy MCP Context"** button in `NodePanel.tsx` (`mcp.ts`, `mcp.test.ts`). Verified: `mcp` `ruff check` passed and `pytest -q` passed (`4 passed` in isolated venv); `frontend` `npm test` (25 files, 251 passed), `npm run lint`, and `npm run typecheck` all passed.
 - [ ] **Item 9 — Visuals Polish (`LineageLens.tsx`):** Add subtle animated directional flow to the Sankey SVG in `frontend/src/components/lenses/LineageLens.tsx` (honoring `prefers-reduced-motion`).
 
-**NEXT UP:** Item 9 — Visuals Polish (`LineageLens.tsx`) (or teammate Items 2 & 3 sync; pending approval)
+**NEXT UP:**
+- **Teammate (parallel):** Items 2 & 3 (`data/`, `cobol_parser.py`, active dataset badge, `"DB2"` copy generalization).
+- **Next local session:** Pull teammate changes (`git pull origin main`), then implement **Item 9 (`LineageLens.tsx` Sankey directional flow)** and run a full frontend/visual polish pass.

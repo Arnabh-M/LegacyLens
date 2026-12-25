@@ -22,6 +22,7 @@
 <p>
   <a href="#-screenshots"><b>Screenshots</b></a> ·
   <a href="#-run"><b>Run</b></a> ·
+  <a href="DEMO.md"><b>Demo Guide</b></a> ·
   <a href="#-answering-the-brief"><b>The brief</b></a> ·
   <a href="#-features"><b>Features</b></a> ·
   <a href="#-architecture"><b>Architecture</b></a> ·
@@ -111,7 +112,10 @@ The AI features are optional. Set `LLM_API_KEY` in `backend/.env` (any OpenAI-co
 | Lint and type-check | `./tasks.ps1 lint` | `make lint` |
 | Reseed, restart the API and check the demo | `./tasks.ps1 demo` | `make demo` |
 | Check the demo without reseeding | `./tasks.ps1 check` | `make check` |
+| Undo expert verifications | `./tasks.ps1 unverify` | `make unverify` |
 | Stop and **delete all Neo4j data** | `./tasks.ps1 reset` | `make reset` |
+| Production build (`hosted=True`, `:8080`) | `./tasks.ps1 prod` | `make prod` |
+| Stop production build | `./tasks.ps1 prod-down` | `make prod-down` |
 
 </details>
 
@@ -168,11 +172,11 @@ More examples are in [`backend/.env.example`](backend/.env.example). After editi
 <table>
   <tr>
     <td width="50%" valign="top">
-      <h3>💥 Impact analysis</h3>
+      <h3>💥 Impact &amp; Approval Gates</h3>
       <ul>
         <li>Upstream, downstream or both, up to 5 hops, streamed over SSE.</li>
         <li>Simulate a <b>length</b>, <b>type</b>, <b>rename</b> or <b>delete</b> change to a data item, including a new <code>PIC</code> clause.</li>
-        <li>Each affected program is tagged <b>must change</b>, <b>must test</b> or <b>safe</b>.</li>
+        <li>Traffic-light action plan (<b>Must change</b>, <b>Must test</b>, <b>Safe</b>, <b>Manual audit</b>) and <b>Approval Tier (1–3)</b> based on risk, scale, sensitive data and unresolved calls.</li>
       </ul>
     </td>
     <td width="50%" valign="top">
@@ -193,10 +197,27 @@ More examples are in [`backend/.env.example`](backend/.env.example). After editi
       </ul>
     </td>
     <td width="50%" valign="top">
-      <h3>📝 Explanations and exports</h3>
+      <h3>📝 Explanations, Source &amp; Exports</h3>
       <ul>
-        <li>Every explanation sentence cites graph items, in business or developer wording.</li>
-        <li>Preview, copy or download impact reports, test scopes and answers as Markdown.</li>
+        <li>Every explanation sentence cites graph items, in business or developer wording (rate-limited on <code>/api/explain</code>).</li>
+        <li><b>COBOL Source Viewer:</b> read-only local source snippet with exact line numbers, highlighted ranges and commit-pinned GitHub permalinks when available.</li>
+        <li>Preview, copy or download <b>Impact Reports</b> (with Approval Tier, traffic-light buckets &amp; verified calls), <b>Test Scopes</b> and <b>Answers</b> as Markdown.</li>
+      </ul>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <h3>🔍 Analyze PR &amp; Crash Recovery</h3>
+      <ul>
+        <li><b>Analyze PR (Dry-Run Only):</b> paste a <code>git diff</code>, fetch a GitHub PR read-only (optional <code>GITHUB_TOKEN</code>), or click <b>Load Sample PR</b> for a Tier 1–3 verdict and copy-ready GitHub audit comment. Never posts to GitHub.</li>
+        <li><b>Crash Recovery Guide:</b> pick a failed batch step to inspect <i>half-written</i>, <i>written</i> and <i>not-written</i> tables, downstream readers, untraced calls and an exportable restart checklist.</li>
+      </ul>
+    </td>
+    <td width="50%" valign="top">
+      <h3>🧹 Junk Finder, Audit Log &amp; MCP Bridge</h3>
+      <ul>
+        <li><b>Junk Finder &amp; Audit Log:</b> explore unreferenced programs, fields and copybooks, plus a read-only log of expert-verified calls and analytical events (JSON &amp; Markdown export).</li>
+        <li><b>MCP Bridge (<code>legacylens-mcp</code>):</b> local read-only stdio server in <a href="mcp/README.md"><code>mcp/</code></a> exposing <code>get_grounded_context</code>, <code>get_impact_and_blindspots</code> and <code>check_change_gate</code> (with Tier 3 / blind-spot <code>PAUSE</code> guardrails) + UI <b>Copy MCP Context</b> button.</li>
       </ul>
     </td>
   </tr>
@@ -243,7 +264,9 @@ The classic UI is still available: set `VITE_UI_SCHEMATIC=false` in `frontend/.e
 
 ## 🎬 Try the demo
 
-The app includes a **60-second guided tour** that follows one real change: making the customer account number longer.
+See **[DEMO.md](DEMO.md)** for the full setup checklist, CardDemo vs. Synthetic target reference, 6-act live walkthrough, and teammate QA checklist.
+
+The app also includes a **60-second guided tour** that follows one real change: making the customer account number longer.
 
 | Programs that use it | Only include its copybook | Tables | Business rules | Batch jobs | Unresolved calls |
 |:---:|:---:|:---:|:---:|:---:|:---:|
@@ -397,6 +420,14 @@ flowchart LR
 | `POST` | `/cards` | Knowledge cards |
 | `GET` | `/matrix` | Dependency matrix |
 | `GET` | `/matrix/links` | Links behind one matrix cell |
+| `POST` | `/verify` | Expert resolution of an `Unknown` call (blocked when `hosted=True`) |
+| `GET` | `/recovery/jobs` | Batch jobs that run a program |
+| `GET` | `/recovery/steps` | A job's steps in run order |
+| `GET` | `/recovery` | Read-only crash recovery guide for a failed batch step |
+| `GET` | `/analyze-pr/sample` | Offline sample PR diff for the active dataset |
+| `POST` | `/analyze-pr` | Dry-run PR diff impact and Markdown audit comment |
+| `GET` | `/orphans` | Dead-code / unreferenced programs, fields and copybooks |
+| `GET` | `/audit-log` | Read-only expert-verified calls and recent analytical events |
 
 </details>
 
@@ -412,9 +443,10 @@ flowchart LR
 
 ## 📁 Layout
 
-- `data/` synthetic dataset generator, loader and Cypher scripts
+- `data/` synthetic dataset generator, CardDemo CLI parser, loader and Cypher scripts
 - `backend/` FastAPI API, impact analysis, question templates, AI layer
 - `frontend/` React + TypeScript app
+- `mcp/` read-only local FastMCP stdio bridge (`legacylens-mcp`)
 
 <details open>
 <summary><b>Expanded tree</b></summary>
@@ -440,7 +472,9 @@ LegacyLens/
 │   └── tests/
 ├── frontend/
 │   └── src/             # components, stores, API client, theme
+├── mcp/                 # read-only legacylens-mcp stdio bridge
 ├── docker-compose.yml
+├── docker-compose.prod.yml
 ├── Makefile             # macOS/Linux tasks
 └── tasks.ps1            # Windows tasks
 ```
@@ -449,8 +483,8 @@ LegacyLens/
 
 ## 🚧 Prototype scope
 
-- The data is generated. There is **no COBOL source parser** yet, so it can't ingest a real codebase.
-- The Docker setup runs development servers and has **no user authentication**. Don't expose it publicly.
+- The default `make seed` loads the generated synthetic bank; CLI CardDemo parsing is also available via `python seed.py --source carddemo` inside `data/`.
+- The Docker dev setup (`docker-compose.yml`) has **no user authentication**. Use `docker-compose.prod.yml` (`HOSTED="true"`, rate-limited `/api/ask` & `/api/explain`, writes blocked) when hosting a read-only demo.
 
 ## 👥 Team
 
