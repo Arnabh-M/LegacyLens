@@ -404,3 +404,37 @@ export interface MatrixLink {
   evidence: string;
   confidence: Confidence;
 }
+
+// ---- Crash recovery guide (D-084; mirrors backend/app/models/recovery.py) ----
+
+export type StepStatus = "done" | "failed" | "not_run";
+export type DataState = "half_written" | "written" | "not_written";
+
+export interface JobRun { jobId: string; job: string; step: string | null; schedule: string | null }
+
+export interface JobStep { step: string | null; programId: string; program: string; evidence: string | null }
+
+export interface RecoveryStep {
+  step: string | null; programId: string; program: string; evidence: string | null;
+  confidence: string; status: StepStatus;
+}
+
+export interface DataAtRisk {
+  tableId: string; table: string; stepProgram: string; writer: string; evidence: string | null;
+  paragraph: string | null; confidence: string; sensitive: boolean; state: DataState;
+}
+
+export interface WaitingReader {
+  programId: string; program: string; tables: string[]; evidence: string[]; confidence: string; jobs: string[];
+}
+
+export interface Unconfirmed { program: string; hint: string | null; evidence: string | null; reason: string | null }
+
+export interface RecoveryChecklistItem { text: string; evidence: string[] }
+
+export interface RecoveryGuide {
+  jobId: string; job: string; member: string | null; schedule: string | null;
+  failedProgram: string; failedStep: string | null; steps: RecoveryStep[]; dataAtRisk: DataAtRisk[];
+  waiting: WaitingReader[]; unconfirmed: Unconfirmed[]; checklist: RecoveryChecklistItem[];
+  signOff: string | null; truncated: boolean;
+}

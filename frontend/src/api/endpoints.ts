@@ -1,7 +1,7 @@
 import { request } from "./client";
 import type {
   AskAnswer, AskRequest, AskResponse, AskRunRequest, ComponentCard, ConnectRequest, ConnectResponse,
-  ExplainRequest, Explanation, FieldImpactRequest, FieldImpactResult, GraphPayload, ImpactRequest, ImpactResult, NodeDetail,
+  ExplainRequest, Explanation, FieldImpactRequest, FieldImpactResult, GraphPayload, ImpactRequest, ImpactResult, JobRun, JobStep, NodeDetail, RecoveryGuide,
   MatrixLink, MatrixPayload, SchemaSummary, SearchHit, VerifyRequest, VerifyResult,
 } from "./types";
 
@@ -40,6 +40,11 @@ export const api = {
   /** The only write (D-078): an expert resolves one unresolved call. */
   verify: (body: VerifyRequest) =>
     request<VerifyResult>("/verify", { method: "POST", body, timeoutMs: 90_000 }), // + risk refresh
+  /** Crash recovery guide (D-084, read-only). */
+  recoveryJobs: (program: string) => request<JobRun[]>("/recovery/jobs", { params: { program } }),
+  recoverySteps: (job: string) => request<JobStep[]>("/recovery/steps", { params: { job } }),
+  recovery: (job: string, failed: string, step?: string | null) =>
+    request<RecoveryGuide>("/recovery", { params: { job, failed, step: step ?? undefined } }),
 };
 
 /** TanStack Query keys, kept in one place so cache hits line up. */

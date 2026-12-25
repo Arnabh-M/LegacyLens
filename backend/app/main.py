@@ -9,7 +9,7 @@ from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 from neo4j.exceptions import ClientError, ServiceUnavailable
 
-from app.api import ask, core, explain, health, impact, lenses, verify
+from app.api import ask, core, explain, health, impact, lenses, recovery, verify
 from app.config import get_settings
 from app.db import cards, driver, matrix, queries
 from app.db.driver import NotConnectedError
@@ -156,3 +156,4 @@ app.include_router(ask.router, prefix="/api")
 app.include_router(explain.router, prefix="/api")
 app.include_router(lenses.router, prefix="/api")
 app.include_router(verify.router, prefix="/api")
+app.include_router(recovery.router, prefix="/api")

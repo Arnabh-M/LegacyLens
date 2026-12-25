@@ -12,6 +12,7 @@ import { ExplanationPanel } from "../explain/ExplanationPanel";
 import { isCompound } from "../graph/model";
 import { EXPANDABLE, type GraphActions } from "../graph/useGraphActions";
 import { TRACEABLE, startImpact } from "../impact/start";
+import { RecoveryGuide } from "../recovery/RecoveryGuide";
 import { Button } from "../ui/Button";
 import { Term } from "../ui/Term";
 import { Skeleton } from "../ui/Toaster";
@@ -99,6 +100,8 @@ function Detail({ d, actions, onClose }: { d: NodeDetail; actions: GraphActions;
           <Crosshair className="h-4 w-4" /> {impactOn || !onMap ? "Show on map" : "Focus"}
         </Button>
       </div>
+
+      <RecoveryGuide key={`rg-${node.id}`} id={node.id} label={node.label} />
 
       {risk && <RiskBreakdown risk={risk} />}
 
