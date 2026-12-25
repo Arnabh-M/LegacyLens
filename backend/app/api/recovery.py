@@ -6,6 +6,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, HTTPException, Query
 
+from app.db.audit import record_event
 from app.impact import recovery
 from app.models.recovery import JOB_ID, PROGRAM_ID, STEP, JobRun, JobStep, RecoveryGuide
 
@@ -36,6 +37,11 @@ async def recovery_guide(job: JobQ, failed: ProgramQ, step: StepQ = None) -> Rec
     """A suggested recovery guide for `job` when the step running `failed` (optionally the named
     `step`, if the program runs more than once) has crashed."""
     try:
-        return await recovery.guide(job, failed, step)
+        res = await recovery.guide(job, failed, step)
+        record_event(
+            "recovery", f"{job} ({failed})",
+            f"{len(res.steps)} steps, {len(res.dataAtRisk)} data tables at risk",
+        )
+        return res
     except recovery.RecoveryError as exc:
         raise HTTPException(exc.status, str(exc)) from exc

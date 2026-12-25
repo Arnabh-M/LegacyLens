@@ -18,6 +18,7 @@ import { startImpact } from "../impact/start";
 import { LensView } from "../lenses/LensView";
 import { focusActiveMap } from "../lenses/select";
 import { ReportDialog } from "../report/ExportMenu";
+import { OrphansAuditDialog } from "../audit/OrphansAuditDialog";
 import { AnalyzePrDialog } from "../pr/AnalyzePrDialog";
 import { applyHome } from "../role/applyHome";
 import { SEARCH_ID } from "../search/SearchBox";
@@ -115,6 +116,7 @@ function ClassicWorkspace({ onSwitchDb, onHome }: WorkspaceProps) {
       <ShortcutsDialog />
       <ReportDialog />
       <AnalyzePrDialog />
+      <OrphansAuditDialog actions={actions} />
       <Tour actions={actions} />
     </div>
   );

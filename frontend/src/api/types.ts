@@ -490,3 +490,42 @@ export interface AnalyzePrResult {
   markdownComment: string;
   notes: string[];
 }
+
+// ---- Junk Finder & Compliance Audit Log (Item 7). Mirrors backend/app/models/audit.py.
+
+export type OrphanKind = "all" | "programs" | "fields" | "copybooks";
+
+export interface OrphanItem {
+  id: string;
+  name: string;
+  label: "Program" | "Field" | "Copybook";
+  domain: string | null;
+  copybook: string | null;
+  file: string | null;
+  loc: number | null;
+  riskScore: number | null;
+  mayBeDynamic: boolean;
+  note: string;
+}
+
+export interface OrphansResponse {
+  kind: OrphanKind;
+  counts: { programs: number; fields: number; copybooks: number; total: number };
+  items: OrphanItem[];
+}
+
+export interface AuditEvent {
+  id: string;
+  timestamp: string;
+  kind: string;
+  target: string;
+  summary: string;
+  tier: string | null;
+  status: string;
+}
+
+export interface AuditLogResponse {
+  verifiedCalls: VerifiedCall[];
+  events: AuditEvent[];
+  summary: { verifiedCount: number; eventCount: number; hosted: boolean };
+}

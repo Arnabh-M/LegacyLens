@@ -2,7 +2,7 @@ import { request } from "./client";
 import type {
   AskAnswer, AskRequest, AskResponse, AskRunRequest, AnalyzePrRequest, AnalyzePrResult, ComponentCard, ConnectRequest, ConnectResponse,
   ExplainRequest, Explanation, FieldImpactRequest, FieldImpactResult, GraphPayload, ImpactRequest, ImpactResult, JobRun, JobStep, NodeDetail, RecoveryGuide,
-  MatrixLink, MatrixPayload, SamplePrResponse, SchemaSummary, SearchHit, VerifyRequest, VerifyResult,
+  MatrixLink, MatrixPayload, AuditLogResponse, OrphanKind, OrphansResponse, SamplePrResponse, SchemaSummary, SearchHit, VerifyRequest, VerifyResult,
 } from "./types";
 
 const enc = encodeURIComponent;
@@ -49,6 +49,11 @@ export const api = {
   prSample: () => request<SamplePrResponse>("/analyze-pr/sample"),
   analyzePr: (body: AnalyzePrRequest) =>
     request<AnalyzePrResult>("/analyze-pr", { method: "POST", body, timeoutMs: 30_000 }),
+  /** Junk Finder & Compliance Audit Log (Item 7, read-only). */
+  orphans: (kind: OrphanKind = "all") =>
+    request<OrphansResponse>("/orphans", { params: { kind } }),
+  auditLog: (limit = 100) =>
+    request<AuditLogResponse>("/audit-log", { params: { limit } }),
 };
 
 /** TanStack Query keys, kept in one place so cache hits line up. */

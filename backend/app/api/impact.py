@@ -11,6 +11,7 @@ from fastapi import APIRouter, Query, Request
 from fastapi.responses import StreamingResponse
 from neo4j.exceptions import ClientError, ServiceUnavailable
 
+from app.db.audit import record_event
 from app.db.cache import cached
 from app.db.driver import NotConnectedError
 from app.db.graphio import BadId, NotFound, check_rel_types, parse_id
@@ -57,14 +58,20 @@ async def with_follow_ups(res: R) -> R:
 async def impact(body: ImpactRequest) -> ImpactResult:
     parse_id(body.nodeId)
     types = tuple(check_rel_types(body.relTypes))
-    return await _generic(body.nodeId, body.direction, body.maxDepth, types,
-                          body.includeInferred, body.limit)
+    res = await _generic(body.nodeId, body.direction, body.maxDepth, types,
+                         body.includeInferred, body.limit)
+    tier_lbl = f"Tier {res.actions.tier.level}" if res.actions and res.actions.tier else None
+    record_event("impact", body.nodeId, res.summary.text, tier=tier_lbl)
+    return res
 
 
 @router.post("/field-impact", response_model=FieldImpactResult, response_model_by_alias=True)
 async def field_impact(body: FieldImpactRequest) -> FieldImpactResult:
     uid = field.field_uid(body.fieldName, body.nodeId)
-    return await _field(uid, body.changeType, body.newPic, body.includeInferred, body.maxDepth)
+    res = await _field(uid, body.changeType, body.newPic, body.includeInferred, body.maxDepth)
+    tier_lbl = f"Tier {res.actions.tier.level}" if res.actions and res.actions.tier else None
+    record_event("field_impact", uid, res.summary.text, tier=tier_lbl)
+    return res
 
 
 ERRORS = {BadId: "That id isn't valid.", NotFound: "That item isn't in the graph.",

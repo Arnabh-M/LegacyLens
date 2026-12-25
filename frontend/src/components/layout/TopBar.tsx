@@ -1,4 +1,4 @@
-import { ChevronDown, Compass, GitPullRequest, Keyboard, Moon, Sun } from "lucide-react";
+import { ChevronDown, ClipboardList, Compass, GitPullRequest, Keyboard, Moon, Sun } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
 import { useSession } from "../../store/session";
@@ -9,6 +9,7 @@ import type { GraphActions } from "../graph/useGraphActions";
 import { HOME } from "../role/home";
 import { ROLES } from "../role/RolePicker";
 import { SearchBox } from "../search/SearchBox";
+import { useAuditDialog } from "../audit/audit";
 import { usePrDialog } from "../pr/pr";
 import { Logo } from "../ui/Logo";
 
@@ -38,6 +39,10 @@ export function TopBar({ actions, onSwitchDb, onHome }: { actions: GraphActions;
         <button type="button" onClick={() => usePrDialog.getState().setOpen(true)}
           className="inline-flex h-8 items-center gap-1.5 rounded-full border border-line bg-raised px-3 text-xs font-medium text-ink hover:border-line-strong">
           <GitPullRequest className="h-3.5 w-3.5" /> Analyze PR
+        </button>
+        <button type="button" onClick={() => useAuditDialog.getState().openTo("orphans")}
+          className="inline-flex h-8 items-center gap-1.5 rounded-full border border-line bg-raised px-3 text-xs font-medium text-ink hover:border-line-strong">
+          <ClipboardList className="h-3.5 w-3.5" /> Junk &amp; Audit
         </button>
         <RoleMenu />
         <IconButton label="Take the 60-second tour" onClick={() => useTour.getState().open(1)}><Compass className="h-4 w-4" /></IconButton>

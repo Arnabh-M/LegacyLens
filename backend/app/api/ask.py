@@ -7,6 +7,7 @@ import time
 from fastapi import APIRouter, Depends
 
 from app.api.ratelimit import limit_ask
+from app.db.audit import record_event
 from app.models.ask import AskAnswer, AskRequest, AskResponse, AskRunRequest
 from app.nl import pipeline
 
@@ -26,4 +27,5 @@ async def ask_run(body: AskRunRequest) -> AskAnswer:
     start = time.perf_counter()
     answer = await pipeline.run(body)
     answer.params = {**answer.params, "_ms": round((time.perf_counter() - start) * 1000)}
+    record_event("ask", answer.intent, answer.answerSummary or answer.title)
     return answer

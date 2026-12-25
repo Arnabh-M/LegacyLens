@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from fastapi import APIRouter, HTTPException
 
+from app.db.audit import record_event
 from app.impact import pr as pr_impact
 from app.models.pr import AnalyzePrRequest, AnalyzePrResult, SamplePrResponse
 
@@ -20,6 +21,14 @@ async def analyze_pr_sample() -> SamplePrResponse:
 async def analyze_pr(body: AnalyzePrRequest) -> AnalyzePrResult:
     """Analyze a pasted diff or read-only GitHub PR URL without posting anything."""
     try:
-        return await pr_impact.analyze_pr(body)
+        res = await pr_impact.analyze_pr(body)
+        tier_lbl = f"Tier {res.tier.level}" if res.tier else None
+        record_event(
+            "analyze_pr",
+            res.prUrl or f"{len(res.filesChanged)} file(s)",
+            f"{len(res.impacts)} matched field(s)",
+            tier=tier_lbl,
+        )
+        return res
     except pr_impact.PrAnalysisError as exc:
         raise HTTPException(exc.status, str(exc)) from exc

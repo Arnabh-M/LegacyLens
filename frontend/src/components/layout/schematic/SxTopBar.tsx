@@ -1,4 +1,4 @@
-import { GitPullRequest, Moon, MoreHorizontal, PanelsTopLeft, Sun } from "lucide-react";
+import { ClipboardList, GitPullRequest, Moon, MoreHorizontal, PanelsTopLeft, Sun } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import { useSession } from "../../../store/session";
@@ -11,6 +11,7 @@ import { ROLES } from "../../role/RolePicker";
 import { SearchBox } from "../../search/SearchBox";
 import { LogoMark } from "../../ui/Logo";
 import { QueryTime } from "../ConnectionBanner";
+import { useAuditDialog } from "../../audit/audit";
 import { usePrDialog } from "../../pr/pr";
 import { devMode } from "./dev";
 
@@ -34,6 +35,10 @@ export function SxTopBar({ actions, onSwitchDb, onHome, onPanel, onReset }: {
       <button type="button" className="sx-icon-btn !w-auto gap-1.5 px-2.5 text-xs font-medium"
         title="Analyze PR diff (dry-run)" onClick={() => usePrDialog.getState().setOpen(true)}>
         <GitPullRequest className="h-3.5 w-3.5" /> Analyze PR
+      </button>
+      <button type="button" className="sx-icon-btn !w-auto gap-1.5 px-2.5 text-xs font-medium"
+        title="Junk Finder & Compliance Audit Log" onClick={() => useAuditDialog.getState().openTo("orphans")}>
+        <ClipboardList className="h-3.5 w-3.5" /> Junk &amp; Audit
       </button>
       <Status onSwitchDb={onSwitchDb} />
       {devMode() && <QueryTime />}
