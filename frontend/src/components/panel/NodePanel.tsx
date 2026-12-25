@@ -19,6 +19,7 @@ import { Skeleton } from "../ui/Toaster";
 import { Tech, TypeBadge } from "../ui/TypeBadge";
 import { Neighbours } from "./Neighbours";
 import { RiskBadge, RiskBreakdown } from "./RiskBreakdown";
+import { SourceViewer } from "./SourceViewer";
 import { summarize } from "./summary";
 
 export function NodePanel({ id, actions }: { id: string; actions: GraphActions }) {
@@ -102,6 +103,8 @@ function Detail({ d, actions, onClose }: { d: NodeDetail; actions: GraphActions;
       </div>
 
       <RecoveryGuide key={`rg-${node.id}`} id={node.id} label={node.label} />
+
+      <SourceViewer detail={d} />
 
       {risk && <RiskBreakdown risk={risk} />}
 

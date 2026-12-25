@@ -126,4 +126,9 @@ class NodeDetail(BaseModel):
     card: KnowledgeCard | None = None
     relationCounts: list[RelationCount] = Field(default_factory=list)
     source: str | None = None  # source snippet, when the dataset provides one
+    sourceFile: str | None = None
+    snippetStartLine: int | None = None
+    startLine: int | None = None
+    endLine: int | None = None
+    sourceUrl: str | None = None
     queryMs: int | None = None

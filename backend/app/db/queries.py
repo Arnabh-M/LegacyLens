@@ -23,6 +23,7 @@ from app.db.graphio import (
     to_edge,
     to_node,
 )
+from app.db.source import resolve_source
 from app.models.graph import (
     CountItem,
     GraphEdge,
@@ -334,8 +335,15 @@ async def node_detail(node_id: str) -> NodeDetail:
         f"CASE WHEN startNode(r) = n THEN 'out' ELSE 'in' END AS direction, count(*) AS count "
         f"ORDER BY type, direction", {"uid": uid})
     card = await _program_card(uid, props) if label == "Program" else None
-    return NodeDetail(node=to_node(props), card=card,
-                      relationCounts=[RelationCount(**c) for c in counts])
+    src = await resolve_source(label, uid, props)
+    return NodeDetail(
+        node=to_node(props), card=card,
+        relationCounts=[RelationCount(**c) for c in counts],
+        source=src.source, sourceFile=src.sourceFile,
+        snippetStartLine=src.snippetStartLine,
+        startLine=src.startLine, endLine=src.endLine,
+        sourceUrl=src.sourceUrl,
+    )
 
 
 __all__ = ["LABELS", "schema", "search", "overview", "expand", "neighbors", "edges_between",

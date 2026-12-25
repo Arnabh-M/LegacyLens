@@ -87,6 +87,11 @@ export interface NodeDetail {
   card: KnowledgeCard | null;
   relationCounts: RelationCount[];
   source: string | null;
+  sourceFile?: string | null;
+  snippetStartLine?: number | null;
+  startLine?: number | null;
+  endLine?: number | null;
+  sourceUrl?: string | null;
   queryMs: number | null;
 }
 
