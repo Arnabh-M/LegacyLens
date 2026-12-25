@@ -24,8 +24,10 @@
 ## 1. Repo Snapshot
 
 - **Branch:** `main`
-- **HEAD:** `48fee9c` — `integrated database of neo4j`
+- **HEAD:** `bc526e2` — `Add crash recovery guide (read-only)`
 - **Recent commits (`git log`):**
+  - `bc526e2` `Add crash recovery guide (read-only)`
+  - `cceb0af` `Add AGENTS.md repo audit and implementation queue`
   - `48fee9c` `integrated database of neo4j`
   - `5067132` `Add action checklist, approval tier and expert verification`
   - `133d634` `Revert: Schematic workspace is the default UI again`
@@ -35,8 +37,8 @@
   - `027ec6a`..`b5a635e` Schematic UI (`SchematicMap`, `SxWorkspace`, `SxImpactDrawer`, etc.)
   - `3cb1620` `Home page` / `d4d53d4` `Landing Page`
   - `fa593a2` `LegacyLens prototype: knowledge-graph explorer for legacy COBOL on Neo4j`
-- **Git status:** Clean on tracked files; `package-lock.json` (89 B, untracked) exists at repo root.
-- **Planning/Decision docs:** `docs/`, `BUILD_PLAN*`, `DECISIONS*`, and `CLAUDE.md` are **NOT FOUND** in the repository. Decision IDs referenced in code comments reach **`D-083`** (`docker-compose.prod.yml`, `frontend/nginx.conf`).
+- **Git status:** Clean (`nothing to commit, working tree clean`).
+- **Planning/Decision docs:** `docs/`, `BUILD_PLAN*`, `DECISIONS*`, and `CLAUDE.md` are **NOT FOUND** in the repository. Decision IDs referenced in code comments reach **`D-084`** (`backend/app/api/recovery.py`, `backend/app/models/recovery.py`, `backend/app/impact/recovery.py`, `frontend/src/components/recovery/RecoveryGuide.tsx`, `recovery.ts`).
 
 ---
 
@@ -76,7 +78,7 @@
 | **Verify as Expert write path & `unverify` reset** | **DONE** | `POST /api/verify` in `backend/app/api/verify.py` (wired in `main.py` line 158; blocked when `hosted=True`). Neo4j write transaction + `04_precompute.cypher` refresh in `backend/app/db/verify.py` (`verify`, `unverify_all`, `count_verified`). UI in `frontend/src/components/impact/VerifyCall.tsx`. Reset via `backend/scripts/unverify.py` (`make unverify`). |
 | **Markdown / report export** | **PARTIAL** | `frontend/src/components/report/report.ts` (`impactReport`, `testScopeReport`), `answer.ts` (`answerReport`), `ExportMenu.tsx`, `exports.ts`. **Missing:** `report.ts` does **not** include `actions.tier` (approval tier), `verified` calls audit trail, or unified `ActionPlan` traffic-light headings (it only renders `r.checklist` in field mode). |
 | **Analyze PR (diff/PR impact + cached diff fallback)** | **NOT STARTED** | Searched `backend/app/` and `frontend/src/`; no PR/diff analysis endpoint, parser, or UI exists. |
-| **Crash recovery guide** | **NOT STARTED** | Searched `backend/app/` and `frontend/src/`; not found. |
+| **Crash recovery guide** | **DONE** | Read-only batch step recovery (`D-084`): `backend/app/api/recovery.py` (`recovery_jobs`, `recovery_steps`, `recovery_guide`), `backend/app/impact/recovery.py` (`jobs_for_program`, `job_steps`, `guide`), `backend/app/models/recovery.py` (`RecoveryGuide`, `DataAtRisk`, `WaitingReader`, `Unconfirmed`, `ChecklistItem`), wired in `backend/app/main.py`, tested in `backend/tests/test_recovery.py`. UI in `frontend/src/components/recovery/RecoveryGuide.tsx`, `recovery.ts` (`recoveryReport`, `groupData`), `recovery.test.ts`; mounted in `NodePanel.tsx` (rendered by both `SxRightPanel.tsx` in Schematic mode and `SidePanel.tsx` in Classic mode). |
 | **Junk finder (orphans / dead code)** | **PARTIAL** | `backend/app/templates/orphans.py` provides the `orphans` NL template (`POST /api/ask`). **Missing:** No dedicated Junk Finder UI view or standalone endpoint. |
 | **Compliance / audit log** | **NOT STARTED** | No compliance module or audit-log endpoint/UI (`VerifiedCall` audit trail on `ImpactResult` is part of `verify`, not a standalone compliance log). |
 | **MCP bridge / AI-agent context export** | **NOT STARTED** | Searched `backend/app/` and `frontend/src/`; no MCP server, bridge, or agent-context export exists. |
@@ -170,11 +172,15 @@
 | `POST /api/ask/run` | `api/ask.py` → `ask_run` | Executes stored interpretation or template with edited params |
 | `POST /api/explain` | `api/explain.py` → `explain` | Grounded AI or rule-based explanation (`business` / `developer`) |
 | `POST /api/verify` | `api/verify.py` → `verify_call` | Expert resolution of `Unknown` call (blocked if `hosted=True`) |
+| `GET /api/recovery/jobs` | `api/recovery.py` → `recovery_jobs` | Batch jobs that run a `Program` (and at which step) |
+| `GET /api/recovery/steps` | `api/recovery.py` → `recovery_steps` | A `Job`'s steps in run order |
+| `GET /api/recovery` | `api/recovery.py` → `recovery_guide` | Read-only crash recovery guide for a failed batch step (`D-084`) |
 
 ### Main Frontend Surface (`frontend/src/`)
 - **Entry & Flows (`App.tsx`):** `LandingPage.tsx` → `ConnectScreen.tsx` → `RolePicker.tsx` → `Workspace.tsx` (dispatches `SxWorkspace.tsx` when `UI_SCHEMATIC` is true).
 - **Lenses (`components/lenses/LensView.tsx`):** `GraphLens.tsx` / `schematic/SchematicMap.tsx`, `TableLens.tsx`, `MatrixLens.tsx`, `LineageLens.tsx`, `CardsLens.tsx`.
 - **Impact & Verify (`components/impact/` & `layout/schematic/`):** `ImpactDrawer.tsx` / `SxImpactDrawer.tsx`, `BandCanvas.tsx`, `ActionPlan.tsx`, `VerifyCall.tsx`, `ImpactTabs.tsx`.
+- **Crash Recovery (`components/recovery/` & `components/panel/`):** `RecoveryGuide.tsx`, `recovery.ts` (`recoveryReport`, `groupData`, `failedLabel`), mounted inside `NodePanel.tsx` (for `Job` and `Program` nodes in both `SxRightPanel.tsx` and `SidePanel.tsx`).
 - **Ask & Explain (`components/ask/`, `components/explain/`, `components/panel/`):** `AskBar.tsx`, `AnswerDrawer.tsx`, `InterpretationCard.tsx`, `ParamEditor.tsx`, `CypherPanel.tsx`, `ExplanationPanel.tsx`, `NodePanel.tsx`, `RiskBreakdown.tsx`, `HonestyMeter.tsx`.
 - **Exports (`components/report/`):** `ExportMenu.tsx`, `report.ts`, `answer.ts`.
 
@@ -205,7 +211,7 @@
 - [ ] **Item 3 — CardDemo Parser Polish (`data/parser/cobol_parser.py`):** Note: literal `CALL '...'` / `EXEC CICS LINK|XCTL PROGRAM('...')` (`certain`) and single-line variable `CALL <var>` / `EXEC CICS` `PROGRAM(<var>)` (`inferred` / `Unknown`) are already parsed. Remaining gaps: verify dynamic `CALL` / `EXEC CICS LINK|XCTL` edges pointing to `Unknown` nodes emit `confidence = 'unresolved'` (matching `backend/app/db/verify.py`), handle multi-line `CALL` statements and cross-program `MOVE` propagation, add cross-copybook shadow-field detection, and standardize optional source metadata columns to camelCase (`sourceFile`, `startLine`, `endLine`, `sourceUrl`) to match existing `INT_PROPS` in `data/loader/load.py`.
 - [ ] **Item 4 — COBOL Source Viewer (`GET /api/node/{node_id}` + Right Panel):** Populate `NodeDetail.source` (`backend/app/models/graph.py`, `db/queries.py`) from bundled CardDemo snippets, render a source snippet viewer with highlighted line and commit-pinned GitHub permalink in `NodePanel.tsx` / `SxRightPanel.tsx`.
 - [ ] **Item 5 — Analyze PR (Dry-Run Diff Impact):** Add in-app GitHub diff / pasted diff parser + offline cached CardDemo diff fallback, rendering a GitHub-style audit comment preview with **Copy Markdown** (strictly dry-run; never post to public GitHub APIs).
-- [ ] **Item 6 — Crash Recovery Guide:** Compute downstream impacted jobs/transactions and an ordered safe restart sequence for a `Table` or `Job` (`backend/app/impact/`, `frontend/src/components/impact/`).
+- [x] **Item 6 — Crash Recovery Guide (`D-084`, commit `bc526e2`):** Read-only failed batch step recovery (`GET /api/recovery`, `/api/recovery/steps`, `/api/recovery/jobs`) computing job steps, data at risk (`half_written`/`written`/`not_written`), downstream readers, untraced calls, and suggested restart checklist + Markdown export (`RecoveryGuide.tsx`, `recovery.ts` via `NodePanel.tsx`); no `data/` or write-path changes.
 - [ ] **Item 7 — Junk Finder UI & Compliance/Audit Log:** Build a dedicated dead-code/orphans UI view reusing `backend/app/templates/orphans.py`, plus a read-only query & expert-verification compliance/audit log with JSON/Markdown export.
 - [ ] **Item 8 — MCP Bridge (`legacylens-mcp`):** Add a read-only local FastMCP server exposing 3 tools (`get_grounded_context`, `get_impact_and_blindspots`, `check_change_gate`)—whose responses instruct coding agents to pause and request human verification on Tier 3 or unresolved edges—plus a UI **"Copy MCP Context"** button.
 - [ ] **Item 9 — Visuals Polish (`LineageLens.tsx`):** Add subtle animated directional flow to the Sankey SVG in `frontend/src/components/lenses/LineageLens.tsx` (honoring `prefers-reduced-motion`).
