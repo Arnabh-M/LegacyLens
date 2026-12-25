@@ -90,6 +90,37 @@ describe("impact report (D-064)", () => {
   it("warns when only the nearest items are listed", () => {
     expect(impactReport(input({ truncated: true }))).toContain("> Only the nearest items are included: more were found.");
   });
+
+  it("includes approval tier, unified traffic-light action plan, and verified calls when present", () => {
+    const withPlan: FieldImpactResult = {
+      ...field,
+      actions: {
+        basis: "field",
+        mustChange: [{ id: "Program:ACCTUPD", name: "ACCTUPD", label: "Program", reason: "Reads CUST-ACCT-NO", evidence: ["ACCTUPD.cbl:212"], confidence: "certain", riskScore: 78 }],
+        mustTest: [{ id: "Program:STMTGEN", name: "STMTGEN", label: "Program", reason: "Includes CUSTREC only", evidence: [], confidence: "inferred", riskScore: 20 }],
+        safe: [{ id: "Program:SAFE01", name: "SAFE01", label: "Program", reason: "Uses table only", evidence: [], confidence: "certain", riskScore: 5 }],
+        manualAudit: [{ id: "Unknown:DYN-1", name: "ACCTUPD → WS-PGM", label: "Unknown", reason: "Dynamic call", evidence: ["ACCTUPD.cbl:410"], confidence: "unresolved", riskScore: null }],
+        rules: { must_change: "Edit and test.", must_test: "Recompile and retest." },
+        certainLinks: 1, totalLinks: 3, confidencePct: 33,
+        tier: { level: 3, name: "Controlled", approver: "Change board", reasons: ["Reaches sensitive data (CUST-ACCT-NO)."], sensitive: ["CUST-ACCT-NO"] },
+      },
+      verified: [{ source: "ACCTUPD", target: "ACCTVAL", hint: "CALL WS-PGM", evidence: "ACCTUPD.cbl:410", expert: "Ada", reason: "Checked JCL", verifiedAt: "2026-12-25T10:00:00+00:00" }],
+    };
+    const out = impactReport(input({ result: withPlan }));
+    for (const s of [
+      "## Approval tier: Tier 3 · Change board (Controlled)",
+      "**Sensitive data reached:** `CUST-ACCT-NO`",
+      "## Action plan", "### Must change (1)", "### Must test (1)", "### Safe (1)", "### Manual audit (1)",
+      "## Verified calls (1)", "| `ACCTUPD` | `ACCTVAL` | `CALL WS-PGM` | `ACCTUPD.cbl:410` | Ada | `2026-12-25T10:00:00+00:00` | Checked JCL |",
+    ]) expect(out).toContain(s);
+    tablesAreWellFormed(out);
+
+    const scope = testScopeReport(input({ result: withPlan }));
+    expect(scope).toContain("## Approval tier: Tier 3 · Change board (Controlled)");
+    expect(scope).toContain("### Safe (1)");
+    expect(scope).toContain("## Verified calls (1)");
+    tablesAreWellFormed(scope);
+  });
 });
 
 describe("test scope export", () => {

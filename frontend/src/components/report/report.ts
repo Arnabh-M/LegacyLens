@@ -4,10 +4,11 @@
 // looked at (same settings, same items, same evidence), with no second query.
 
 import type {
-  ChecklistItem, FieldImpactResult, GraphEdge, GraphNode, ImpactSummaryEvent, NodeLabel, ScopeItem,
-  UnresolvedCall,
+  ActionItem, ActionPlan, ApprovalTier, ChecklistItem, FieldImpactResult, GraphEdge, GraphNode,
+  ImpactSummaryEvent, NodeLabel, ScopeItem, UnresolvedCall, VerifiedCall,
 } from "../../api/types";
 import { LABEL_ORDER, REL_TEXT, displayName, namesFor, type Role } from "../../theme/labels";
+import { BUCKETS, BUCKET_TEXT, itemsIn, tierText } from "../impact/actions";
 import { honesty, TAG_TEXT } from "../impact/summary";
 import { reachConfidence, whereItLives } from "../lenses/result";
 import { blocks, code, esc, heading, plural, stamp, table } from "./markdown";
@@ -116,6 +117,53 @@ function checklistSection(r: FieldImpactResult): string | null {
   return blocks(heading(2, "Change checklist"), ...parts).trimEnd();
 }
 
+function tierSection(tier: ApprovalTier | undefined): string | null {
+  if (!tier) return null;
+  const sensitive = tier.sensitive.length
+    ? `**Sensitive data reached:** ${tier.sensitive.map(code).join(", ")}`
+    : null;
+  return blocks(
+    heading(2, `Approval tier: ${tierText(tier)} (${tier.name})`),
+    tier.reasons.map((r) => `- ${esc(r)}`).join("\n"),
+    sensitive,
+  ).trimEnd();
+}
+
+function actionItemLine(item: ActionItem, role: Role): string {
+  const kind = namesFor(item.label as NodeLabel, role)?.primary.toLowerCase() ?? item.label.toLowerCase();
+  const bits = [
+    kind,
+    item.riskScore !== null && item.riskScore !== undefined ? `risk ${item.riskScore}` : null,
+    item.confidence === "inferred" ? "inferred: check it" : item.confidence === "unresolved" ? "unresolved" : null,
+  ].filter(Boolean).join(" · ");
+  const ev = item.evidence.length ? ` Evidence: ${item.evidence.slice(0, 3).map(code).join(", ")}${item.evidence.length > 3 ? ` +${item.evidence.length - 3} more` : ""}.` : "";
+  return `- [ ] ${code(item.name)}${bits ? ` (${bits})` : ""}: ${esc(item.reason).replace(/\.$/, "")}.${ev}`;
+}
+
+function actionPlanSection(plan: ActionPlan, role: Role): string | null {
+  const parts = BUCKETS.map((b) => {
+    const items = itemsIn(plan, b);
+    if (!items.length) return null;
+    const rule = plan.rules[b] ? esc(plan.rules[b]!) : null;
+    return blocks(heading(3, `${BUCKET_TEXT[b].label} (${items.length})`), rule, items.map((it) => actionItemLine(it, role)).join("\n")).trimEnd();
+  }).filter(Boolean);
+  if (!parts.length) return null;
+  return blocks(heading(2, "Action plan"), ...parts).trimEnd();
+}
+
+function verifiedSection(verified: VerifiedCall[] | undefined): string | null {
+  if (!verified?.length) return null;
+  const rows = verified.map((v) => [
+    code(v.source), code(v.target), code(v.hint), v.evidence ? code(v.evidence) : "",
+    esc(v.expert), code(v.verifiedAt), esc(v.reason),
+  ]);
+  return blocks(
+    heading(2, `Verified calls (${verified.length})`),
+    "Calls resolved by an expert in the graph:",
+    table(["From", "To", "Call", "Evidence", "Verified by", "Verified at", "Reason"], rows),
+  ).trimEnd();
+}
+
 /** Jobs and screen actions to re-run: the field result's test scope, or the ones reached. */
 export function scopeOf(i: Pick<ImpactReportInput, "result" | "nodes">): ScopeItem[] {
   if (isField(i.result)) return i.result.testScope;
@@ -192,10 +240,12 @@ export function impactReport(i: ImpactReportInput): string {
     isField(r) ? fieldCounts(r) : countsTable(i.nodes, i.params.startId, i.role),
     honestyLine(i.edges),
     i.truncated && "> Only the nearest items are included: more were found.",
+    tierSection(r.actions?.tier),
     riskSection(r, i.params, i.role),
-    isField(r) && checklistSection(r),
+    r.actions ? actionPlanSection(r.actions, i.role) : (isField(r) && checklistSection(r)),
     scopeSection(i),
     rulesSection(i.nodes),
+    verifiedSection(r.verified),
     unresolvedSection(i),
     reachedSection(i),
     evidenceSection(i.nodes, i.edges),
@@ -209,20 +259,29 @@ export function testScopeReport(i: ImpactReportInput): string {
   const r = i.result;
   const scope = scopeOf(i);
   const programs = isField(r) ? null : i.nodes.filter((n) => n.label === "Program" && n.id !== i.params.startId);
-  const progLines = isField(r)
-    ? (["must_change", "must_test"] as const).map((tag) => {
-      const items = r.checklist.filter((c) => c.tag === tag);
-      return items.length ? blocks(heading(3, `${TAG_TEXT[tag].label} (${items.length})`), items.map((c) => `- [ ] ${code(c.name)}${c.riskScore !== null ? ` (risk ${c.riskScore})` : ""}`).join("\n")).trimEnd() : null;
+  const progLines = r.actions
+    ? (["must_change", "must_test", "safe"] as const).map((b) => {
+      const items = itemsIn(r.actions!, b);
+      return items.length
+        ? blocks(heading(3, `${BUCKET_TEXT[b].label} (${items.length})`), items.map((c) => `- [ ] ${code(c.name)}${c.riskScore !== null && c.riskScore !== undefined ? ` (risk ${c.riskScore})` : ""}`).join("\n")).trimEnd()
+        : null;
     })
-    : [programs?.length ? programs.map((n) => `- [ ] ${code(n.name)}${typeof n.props.riskScore === "number" ? ` (risk ${n.props.riskScore})` : ""}`).join("\n") : "No other program was reached."];
+    : isField(r)
+      ? (["must_change", "must_test"] as const).map((tag) => {
+        const items = r.checklist.filter((c) => c.tag === tag);
+        return items.length ? blocks(heading(3, `${TAG_TEXT[tag].label} (${items.length})`), items.map((c) => `- [ ] ${code(c.name)}${c.riskScore !== null ? ` (risk ${c.riskScore})` : ""}`).join("\n")).trimEnd() : null;
+      })
+      : [programs?.length ? programs.map((n) => `- [ ] ${code(n.name)}${typeof n.props.riskScore === "number" ? ` (risk ${n.props.riskScore})` : ""}`).join("\n") : "No other program was reached."];
   return blocks(
     heading(1, `Test scope: ${i.params.startName}`),
     subjectLine(i.params, r, i.role),
     about(i),
+    tierSection(r.actions?.tier),
     heading(2, `Re-run (${scope.length})`),
     scope.length ? scopeLines(scope, i.role) : "No scheduled job or screen action runs an affected program.",
     heading(2, "Recompile and retest"),
     ...progLines,
+    verifiedSection(r.verified),
     heading(2, "Check by hand"),
     i.unresolved.length
       ? i.unresolved.map((u) => `- [ ] ${code(u.from)} calls ${code(u.hint)} (${code(u.evidence)}): the target couldn't be worked out`).join("\n")

@@ -69,18 +69,29 @@ class SlidingWindow:
 
 
 limiter = SlidingWindow()
+explain_limiter = SlidingWindow()
 
 
-async def limit_ask(request: Request) -> None:
-    """FastAPI dependency for POST /api/ask: 429 with Retry-After when over a limit."""
+def _enforce(window: SlidingWindow, request: Request) -> None:
+    """Enforce per-client and global sliding-window limits; raise 429 with Retry-After."""
     s = get_settings()
     if s.ask_rate_per_min <= 0 and s.ask_rate_global_per_min <= 0:
         return
     # Behind the production proxy, uvicorn's --proxy-headers puts the visitor's address here.
     client = request.client.host if request.client else "unknown"
-    wait = limiter.check(client, s.ask_rate_per_min, s.ask_rate_global_per_min)
+    wait = window.check(client, s.ask_rate_per_min, s.ask_rate_global_per_min)
     if wait is not None:
         seconds = int(wait + 0.999)
         raise HTTPException(
-            429, f"Too many questions in a minute. Try again in {seconds} s.",
+            429, f"Too many requests in a minute. Try again in {seconds} s.",
             headers={"Retry-After": str(seconds)})
+
+
+async def limit_ask(request: Request) -> None:
+    """FastAPI dependency for POST /api/ask: 429 with Retry-After when over a limit."""
+    _enforce(limiter, request)
+
+
+async def limit_explain(request: Request) -> None:
+    """FastAPI dependency for POST /api/explain: 429 with Retry-After when over a limit."""
+    _enforce(explain_limiter, request)

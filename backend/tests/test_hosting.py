@@ -7,7 +7,7 @@ from collections.abc import Iterator
 import pytest
 from fastapi.testclient import TestClient
 
-from app.api.ratelimit import SlidingWindow, limiter
+from app.api.ratelimit import SlidingWindow, explain_limiter, limiter
 from app.config import get_settings
 
 
@@ -85,8 +85,10 @@ def limited(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
     monkeypatch.setattr(s, "ask_rate_per_min", 2)
     monkeypatch.setattr(s, "ask_rate_global_per_min", 0)
     limiter.reset()
+    explain_limiter.reset()
     yield
     limiter.reset()
+    explain_limiter.reset()
 
 
 def test_ask_returns_429_over_the_limit(client: TestClient, limited: None) -> None:
@@ -104,6 +106,16 @@ def test_ask_run_is_not_limited(client: TestClient, limited: None) -> None:
     for _ in range(4):
         r = client.post("/api/ask/run", json={"intent": "high_risk", "params": {"top": 1}})
         assert r.status_code == 200, r.text
+
+
+def test_explain_returns_429_over_the_limit(client: TestClient, limited: None) -> None:
+    body = {"nodeIds": ["Program:ACCTUPD"], "wording": "business"}
+    assert client.post("/api/explain", json=body).status_code == 200
+    assert client.post("/api/explain", json=body).status_code == 200
+    r = client.post("/api/explain", json=body)
+    assert r.status_code == 429
+    assert 1 <= int(r.headers["Retry-After"]) <= 60
+    assert "Try again in" in r.json()["detail"]
 
 
 def test_hosted_refuses_custom_connect(client: TestClient,
