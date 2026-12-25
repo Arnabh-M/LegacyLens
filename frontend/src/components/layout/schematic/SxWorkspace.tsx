@@ -20,6 +20,7 @@ import { GraphLens } from "../../graph/GraphLens";
 import { useGraphActions } from "../../graph/useGraphActions";
 import { LensView } from "../../lenses/LensView";
 import { ReportDialog } from "../../report/ExportMenu";
+import { AnalyzePrDialog } from "../../pr/AnalyzePrDialog";
 import { Tour } from "../../tour/Tour";
 import { Toaster } from "../../ui/Toaster";
 import { ConnectionBanner } from "../ConnectionBanner";
@@ -190,6 +191,7 @@ export default function SxWorkspace({ onSwitchDb, onHome }: WorkspaceProps) {
       <Toaster />
       <ShortcutsDialog />
       <ReportDialog />
+      <AnalyzePrDialog />
       <Tour actions={actions} />
     </div>
   );

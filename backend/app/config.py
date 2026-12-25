@@ -26,6 +26,9 @@ class Settings(BaseSettings):
     ask_rate_per_min: int = 0
     ask_rate_global_per_min: int = 0
 
+    # Optional GitHub token for read-only PR diff fetching (never used to post comments).
+    github_token: str = ""
+
     # LLM (optional). Groq by default (D-001, D-049); any OpenAI-compatible endpoint works.
     llm_provider: str = "groq"  # groq | openai_compatible | none
     llm_base_url: str = ""

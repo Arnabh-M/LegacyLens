@@ -1,8 +1,8 @@
 import { request } from "./client";
 import type {
-  AskAnswer, AskRequest, AskResponse, AskRunRequest, ComponentCard, ConnectRequest, ConnectResponse,
+  AskAnswer, AskRequest, AskResponse, AskRunRequest, AnalyzePrRequest, AnalyzePrResult, ComponentCard, ConnectRequest, ConnectResponse,
   ExplainRequest, Explanation, FieldImpactRequest, FieldImpactResult, GraphPayload, ImpactRequest, ImpactResult, JobRun, JobStep, NodeDetail, RecoveryGuide,
-  MatrixLink, MatrixPayload, SchemaSummary, SearchHit, VerifyRequest, VerifyResult,
+  MatrixLink, MatrixPayload, SamplePrResponse, SchemaSummary, SearchHit, VerifyRequest, VerifyResult,
 } from "./types";
 
 const enc = encodeURIComponent;
@@ -45,6 +45,10 @@ export const api = {
   recoverySteps: (job: string) => request<JobStep[]>("/recovery/steps", { params: { job } }),
   recovery: (job: string, failed: string, step?: string | null) =>
     request<RecoveryGuide>("/recovery", { params: { job, failed, step: step ?? undefined } }),
+  /** Analyze PR (Item 5, dry-run only). */
+  prSample: () => request<SamplePrResponse>("/analyze-pr/sample"),
+  analyzePr: (body: AnalyzePrRequest) =>
+    request<AnalyzePrResult>("/analyze-pr", { method: "POST", body, timeoutMs: 30_000 }),
 };
 
 /** TanStack Query keys, kept in one place so cache hits line up. */

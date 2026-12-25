@@ -443,3 +443,50 @@ export interface RecoveryGuide {
   waiting: WaitingReader[]; unconfirmed: Unconfirmed[]; checklist: RecoveryChecklistItem[];
   signOff: string | null; truncated: boolean;
 }
+
+// ---- Analyze PR (Item 5, dry-run diff impact). Mirrors backend/app/models/pr.py.
+
+export interface AnalyzePrRequest {
+  diff?: string | null;
+  prUrl?: string | null;
+  includeInferred?: boolean;
+}
+
+export interface ParsedFieldChange {
+  file: string;
+  fieldName: string;
+  changeType: ChangeType;
+  oldPic: string | null;
+  newPic: string | null;
+  matched: boolean;
+  fieldUid: string | null;
+}
+
+export interface PrFieldImpact {
+  fieldUid: string;
+  fieldName: string;
+  changeType: ChangeType;
+  oldPic: string | null;
+  newPic: string | null;
+  counts: FieldCounts;
+  actions: ActionPlan | null;
+  summaryText: string;
+}
+
+export interface SamplePrResponse {
+  dataset: "carddemo" | "synthetic";
+  title: string;
+  diff: string;
+}
+
+export interface AnalyzePrResult {
+  dryRun: boolean;
+  source: "diff" | "github_url";
+  prUrl: string | null;
+  filesChanged: string[];
+  parsedChanges: ParsedFieldChange[];
+  impacts: PrFieldImpact[];
+  tier: ApprovalTier | null;
+  markdownComment: string;
+  notes: string[];
+}

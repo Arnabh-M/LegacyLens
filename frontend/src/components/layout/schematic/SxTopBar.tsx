@@ -1,4 +1,4 @@
-import { Moon, MoreHorizontal, PanelsTopLeft, Sun } from "lucide-react";
+import { GitPullRequest, Moon, MoreHorizontal, PanelsTopLeft, Sun } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import { useSession } from "../../../store/session";
@@ -11,6 +11,7 @@ import { ROLES } from "../../role/RolePicker";
 import { SearchBox } from "../../search/SearchBox";
 import { LogoMark } from "../../ui/Logo";
 import { QueryTime } from "../ConnectionBanner";
+import { usePrDialog } from "../../pr/pr";
 import { devMode } from "./dev";
 
 /** The schematic top bar (GRAPH_UI_PROMPT §8): mark, search + ask, role, status, theme, Panels, ⋯. */
@@ -30,6 +31,10 @@ export function SxTopBar({ actions, onSwitchDb, onHome, onPanel, onReset }: {
         <div className="min-w-0 max-w-[640px] flex-1"><AskBar /></div>
       </div>
       <RoleSeg />
+      <button type="button" className="sx-icon-btn !w-auto gap-1.5 px-2.5 text-xs font-medium"
+        title="Analyze PR diff (dry-run)" onClick={() => usePrDialog.getState().setOpen(true)}>
+        <GitPullRequest className="h-3.5 w-3.5" /> Analyze PR
+      </button>
       <Status onSwitchDb={onSwitchDb} />
       {devMode() && <QueryTime />}
       <button type="button" className="sx-icon-btn" aria-label={`Switch to ${theme === "dark" ? "light" : "dark"} theme`} title="Theme"

@@ -18,6 +18,7 @@ import { startImpact } from "../impact/start";
 import { LensView } from "../lenses/LensView";
 import { focusActiveMap } from "../lenses/select";
 import { ReportDialog } from "../report/ExportMenu";
+import { AnalyzePrDialog } from "../pr/AnalyzePrDialog";
 import { applyHome } from "../role/applyHome";
 import { SEARCH_ID } from "../search/SearchBox";
 import { Tour } from "../tour/Tour";
@@ -113,6 +114,7 @@ function ClassicWorkspace({ onSwitchDb, onHome }: WorkspaceProps) {
       <Toaster />
       <ShortcutsDialog />
       <ReportDialog />
+      <AnalyzePrDialog />
       <Tour actions={actions} />
     </div>
   );
