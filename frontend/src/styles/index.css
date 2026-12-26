@@ -93,6 +93,10 @@
 
 @keyframes ll-fade-up { from { opacity: 0; transform: translateY(6px); } }
 .ll-enter { animation: ll-fade-up 180ms ease-out; }
+@keyframes ll-dialog-in { from { opacity: 0; transform: translateY(4px) scale(0.99); } to { opacity: 1; transform: none; } }
+.ll-dialog-in { animation: ll-dialog-in 160ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+@keyframes ll-tab-in { from { opacity: 0; } to { opacity: 1; } }
+.ll-tab-in { animation: ll-tab-in 160ms ease-out both; }
 /* The action plan's traffic strip grows in from the left once the result arrives (D-076). */
 @keyframes ll-grow { from { transform: scaleX(0); } }
 .ll-grow { animation: ll-grow 600ms ease-out both; transform-origin: left; }

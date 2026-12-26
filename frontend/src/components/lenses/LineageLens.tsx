@@ -1,7 +1,6 @@
 import { Activity, Loader2, Maximize, Minus, Plus, Waypoints } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
-import { api } from "../../api/endpoints";
 import { useGraph } from "../../store/graph";
 import { useSession } from "../../store/session";
 import { LABELS } from "../../theme/labels";
@@ -12,6 +11,7 @@ import {
   stageCounts, stageHeading, traceChain, traceLinkChain, type FlowKind,
 } from "./lineage";
 import type { LensResult } from "./result";
+import { resolveSampleFieldId } from "./sampleField";
 import { selectEverywhere } from "./select";
 
 const KIND: Record<FlowKind, { text: string; stroke: string; dash?: string }> = {
@@ -26,7 +26,6 @@ const KIND: Record<FlowKind, { text: string; stroke: string; dash?: string }> = 
   starts: { text: "is started by", stroke: "stroke-muted" },
 };
 
-const PREFERRED_FIELDS = ["ACCT-ID", "CUST-ACCT-NO"] as const;
 const TRANSITION = "opacity 160ms cubic-bezier(0.22, 1, 0.36, 1)";
 
 function useSize<T extends HTMLElement>() {
@@ -42,31 +41,6 @@ function useSize<T extends HTMLElement>() {
     return () => ro.disconnect();
   }, []);
   return [ref, size] as const;
-}
-
-/** Resolve a real sample Field from the active graph (preferring ACCT-ID / CUST-ACCT-NO). */
-async function resolveSampleFieldId(): Promise<string | null> {
-  const loaded = Object.values(useGraph.getState().view.nodes).filter((n) => n.label === "Field");
-  for (const name of PREFERRED_FIELDS) {
-    const exact = loaded.find((n) => n.name.toUpperCase() === name);
-    if (exact) return exact.id;
-  }
-  for (const name of PREFERRED_FIELDS) {
-    try {
-      const hits = await api.search(name, 8);
-      const exact = hits.find((h) => h.label === "Field" && h.name.toUpperCase() === name);
-      if (exact) return exact.id;
-    } catch { /* fall through */ }
-  }
-  if (loaded[0]) return loaded[0].id;
-  for (const q of ["ACCT", "CUST", "A"]) {
-    try {
-      const hits = await api.search(q, 8);
-      const hit = hits.find((h) => h.label === "Field");
-      if (hit) return hit.id;
-    } catch { /* try next */ }
-  }
-  return null;
 }
 
 /** Living Sankey data lineage: fields → programs (and columns) → tables → jobs. */

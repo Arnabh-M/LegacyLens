@@ -18,7 +18,7 @@ export function TopBar({ actions, onSwitchDb, onHome }: { actions: GraphActions;
   const setTheme = useSession((s) => s.setTheme);
   const setShortcuts = useUi((s) => s.setShortcutsOpen);
   return (
-    <header className="relative z-30 flex h-[60px] shrink-0 items-center gap-4 border-b border-line bg-surface px-4">
+    <header className="relative z-30 flex h-[60px] shrink-0 items-center gap-2.5 border-b border-line bg-surface px-4">
       <h1 className="sr-only">LegacyLens: explore the legacy system</h1>
       {onHome ? (
         <button
@@ -33,17 +33,19 @@ export function TopBar({ actions, onSwitchDb, onHome }: { actions: GraphActions;
       ) : (
         <Logo size={30} />
       )}
-      <SearchBox actions={actions} />
+      <div className="w-[190px] shrink-0 [&>div]:!w-full"><SearchBox actions={actions} /></div>
       <AskBar />
-      <div className="ml-auto flex items-center gap-2">
-        <button type="button" onClick={() => usePrDialog.getState().setOpen(true)}
-          className="inline-flex h-8 items-center gap-1.5 rounded-full border border-line bg-raised px-3 text-xs font-medium text-ink hover:border-line-strong">
-          <GitPullRequest className="h-3.5 w-3.5" /> Analyze PR
-        </button>
-        <button type="button" onClick={() => useAuditDialog.getState().openTo("orphans")}
-          className="inline-flex h-8 items-center gap-1.5 rounded-full border border-line bg-raised px-3 text-xs font-medium text-ink hover:border-line-strong">
-          <ClipboardList className="h-3.5 w-3.5" /> Junk &amp; Audit
-        </button>
+      <div className="ml-auto flex shrink-0 items-center gap-2">
+        <div className="flex items-center divide-x divide-line overflow-hidden rounded-full border border-line bg-raised">
+          <button type="button" onClick={() => usePrDialog.getState().setOpen(true)}
+            className="inline-flex h-8 items-center gap-1.5 px-3 text-xs font-medium text-ink hover:bg-surface">
+            <GitPullRequest className="h-3.5 w-3.5" /> Analyze PR
+          </button>
+          <button type="button" onClick={() => useAuditDialog.getState().openTo("orphans")}
+            className="inline-flex h-8 items-center gap-1.5 px-3 text-xs font-medium text-ink hover:bg-surface">
+            <ClipboardList className="h-3.5 w-3.5" /> Junk &amp; Audit
+          </button>
+        </div>
         <RoleMenu />
         <IconButton label="Take the 60-second tour" onClick={() => useTour.getState().open(1)}><Compass className="h-4 w-4" /></IconButton>
         <IconButton label="Keyboard shortcuts (?)" onClick={() => setShortcuts(true)}><Keyboard className="h-4 w-4" /></IconButton>

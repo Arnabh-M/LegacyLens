@@ -1,5 +1,5 @@
 import { Check, Copy, GitPullRequest, Loader2, ShieldCheck, Sparkles, X } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 
 import { errorText } from "../../api/client";
 import { api } from "../../api/endpoints";
@@ -86,11 +86,11 @@ export function AnalyzePrDialog() {
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-canvas/60 p-6" onClick={() => setOpen(false)}>
       <div ref={box} role="dialog" aria-modal="true" aria-labelledby="analyze-pr-title"
-        className="ll-panel ll-enter flex max-h-[90vh] w-[880px] max-w-full flex-col overflow-hidden"
+        className="ll-panel ll-dialog-in flex max-h-[86vh] w-[900px] max-w-[92vw] flex-col overflow-hidden"
         onClick={(e) => e.stopPropagation()}>
-        <header className="flex items-center gap-2.5 border-b border-line px-4 py-3">
+        <header className="flex items-center gap-2.5 border-b border-line px-5 py-3.5">
           <GitPullRequest className="h-4 w-4 text-accent-text" aria-hidden />
-          <h2 id="analyze-pr-title" className="font-bold">Analyze PR</h2>
+          <h2 id="analyze-pr-title" className="text-[15px] font-bold">Analyze PR</h2>
           <span className="inline-flex items-center gap-1 rounded-full border border-line bg-raised px-2 py-0.5 text-[11px] font-semibold text-muted">
             <ShieldCheck className="h-3 w-3 text-ok" /> Dry-Run Only (No Public Post)
           </span>
@@ -104,7 +104,7 @@ export function AnalyzePrDialog() {
           </div>
         </header>
 
-        <div className="grid min-h-0 flex-1 gap-4 overflow-y-auto p-4">
+        <div className="grid min-h-0 flex-1 gap-4 overflow-y-auto p-5">
           <div className="grid gap-2.5">
             <label className="grid gap-1 text-xs font-semibold text-muted">
               GitHub PR or .diff URL (read-only fetch, optional)
@@ -136,18 +136,50 @@ export function AnalyzePrDialog() {
             </div>
           </div>
 
-          {result && (
-            <div className="grid gap-3 border-t border-line pt-3">
+          {result && counts && (
+            <div className="grid gap-3 border-t border-line pt-4">
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4" data-testid="pr-kpi-strip">
+                <div className="rounded-[10px] border border-line bg-raised px-3 py-2">
+                  <div className="text-[11px] font-medium text-muted">Approval Gate</div>
+                  <div className="ll-tone mt-0.5 font-mono text-[14px] font-bold"
+                    style={{ "--tone": result.tier ? TIER_COLOR[result.tier.level] : "var(--ll-text)" } as CSSProperties}>
+                    {result.tier ? tierText(result.tier) : "N/A"}
+                  </div>
+                </div>
+                <div className="rounded-[10px] border border-line bg-raised px-3 py-2">
+                  <div className="text-[11px] font-medium text-muted">Must change</div>
+                  <div className="ll-tone mt-0.5 font-mono text-[15px] font-bold"
+                    style={{ "--tone": BUCKET_COLOR.must_change } as CSSProperties}>
+                    {counts.must_change}
+                  </div>
+                </div>
+                <div className="rounded-[10px] border border-line bg-raised px-3 py-2">
+                  <div className="text-[11px] font-medium text-muted">Must test / Safe</div>
+                  <div className="mt-0.5 font-mono text-[15px] font-bold">
+                    <span className="ll-tone" style={{ "--tone": BUCKET_COLOR.must_test } as CSSProperties}>{counts.must_test}</span>
+                    <span className="text-muted"> / </span>
+                    <span className="ll-tone" style={{ "--tone": BUCKET_COLOR.safe } as CSSProperties}>{counts.safe}</span>
+                  </div>
+                </div>
+                <div className="rounded-[10px] border border-line bg-raised px-3 py-2">
+                  <div className="text-[11px] font-medium text-muted">Manual audit</div>
+                  <div className="ll-tone mt-0.5 font-mono text-[15px] font-bold"
+                    style={{ "--tone": BUCKET_COLOR.manual_audit } as CSSProperties}>
+                    {counts.manual_audit}
+                  </div>
+                </div>
+              </div>
+
               <div className="flex flex-wrap items-center gap-2">
                 {result.tier && (
-                  <span className="rounded-full border border-current/40 px-2.5 py-0.5 text-xs font-semibold"
-                    style={{ color: TIER_COLOR[result.tier.level] }}>
+                  <span className="ll-tone rounded-full border border-current/40 px-2.5 py-0.5 text-xs font-semibold"
+                    style={{ "--tone": TIER_COLOR[result.tier.level] } as CSSProperties}>
                     {tierText(result.tier)} ({result.tier.name})
                   </span>
                 )}
-                {counts && BUCKETS.map((b) => (
-                  <span key={b} className="rounded-full border border-line bg-raised px-2.5 py-0.5 text-xs font-medium"
-                    style={{ color: BUCKET_COLOR[b] }}>
+                {BUCKETS.map((b) => (
+                  <span key={b} className="ll-tone rounded-full border border-line bg-raised px-2.5 py-0.5 text-xs font-medium"
+                    style={{ "--tone": BUCKET_COLOR[b] } as CSSProperties}>
                     {counts[b]} {BUCKET_TEXT[b].label}
                   </span>
                 ))}
@@ -165,7 +197,7 @@ export function AnalyzePrDialog() {
                 </span>
                 <Button size="sm" onClick={() => void copyMd()}>
                   {copied ? <Check className="h-3.5 w-3.5 text-ok" /> : <Copy className="h-3.5 w-3.5" />}
-                  {copied ? "Copied Markdown" : "Copy Markdown"}
+                  {copied ? "Copied ✓" : "Copy Markdown"}
                 </Button>
               </div>
               <pre className="max-h-60 overflow-auto whitespace-pre-wrap rounded-[10px] border border-line bg-raised p-3 font-mono text-[12px] text-ink">

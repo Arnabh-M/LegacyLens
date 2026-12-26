@@ -40,7 +40,7 @@ export function SourceViewer({ detail }: { detail: NodeDetail }) {
             className="inline-flex items-center gap-1 rounded border border-line bg-raised px-2 py-0.5 text-[11px] text-muted hover:text-ink"
           >
             {copied ? <Check className="h-3 w-3 text-ok" /> : <Copy className="h-3 w-3" />}
-            {copied ? "Copied" : "Copy"}
+            {copied ? "Copied ✓" : "Copy"}
           </button>
           {detail.sourceUrl && (
             <a
@@ -55,7 +55,7 @@ export function SourceViewer({ detail }: { detail: NodeDetail }) {
         </div>
       </div>
 
-      <div className="max-h-64 overflow-auto rounded-[10px] border border-line bg-raised font-mono text-[11.5px] leading-5">
+      <div className="max-h-[420px] overflow-auto rounded-[10px] border border-line bg-raised font-mono text-[11.5px] leading-[1.55]">
         {lines.map((ln) => (
           <div
             key={ln.no}

@@ -110,9 +110,36 @@ function GuideView({ g, onBack }: { g: Guide; onBack: () => void }) {
     show({ title: "Recovery guide", file: fileName("recovery", g.job, g.failedStep ?? g.failedProgram, isoDay(at)),
       text: recoveryReport(g, at, database) });
   };
+  const halfWrittenCount = groupData(g.dataAtRisk, "half_written").length;
+  const writtenCount = groupData(g.dataAtRisk, "written").length;
+
   return (
     <div className="grid gap-3 text-[13px]" data-testid="recovery-guide">
       <p className="font-semibold">{g.job}: {failedLabel(g)} failed</p>
+      <div className="grid grid-cols-2 gap-1.5" data-testid="recovery-kpi-strip">
+        <div className="rounded-md border border-line bg-surface px-2.5 py-1.5">
+          <div className="text-[10.5px] font-medium text-muted">Failed step</div>
+          <div className="truncate font-mono text-[12.5px] font-bold text-ink">{failedLabel(g)}</div>
+        </div>
+        <div className="rounded-md border border-line bg-surface px-2.5 py-1.5">
+          <div className="text-[10.5px] font-medium text-muted">Data at risk</div>
+          <div className="ll-tone font-mono text-[12.5px] font-bold"
+            style={{ "--tone": halfWrittenCount > 0 ? "var(--ll-danger)" : "var(--ll-text)" } as React.CSSProperties}>
+            {halfWrittenCount + writtenCount} ({halfWrittenCount} partial)
+          </div>
+        </div>
+        <div className="rounded-md border border-line bg-surface px-2.5 py-1.5">
+          <div className="text-[10.5px] font-medium text-muted">Waiting readers</div>
+          <div className="font-mono text-[12.5px] font-bold text-ink">{g.waiting.length}{g.truncated ? "+" : ""}</div>
+        </div>
+        <div className="rounded-md border border-line bg-surface px-2.5 py-1.5">
+          <div className="text-[10.5px] font-medium text-muted">Unconfirmed calls</div>
+          <div className="ll-tone font-mono text-[12.5px] font-bold"
+            style={{ "--tone": g.unconfirmed.length > 0 ? "var(--ll-warn)" : "var(--sx-safe-text, var(--ll-ok))" } as React.CSSProperties}>
+            {g.unconfirmed.length}
+          </div>
+        </div>
+      </div>
       <p className="rounded-md border border-line bg-surface px-2.5 py-1.5 text-muted">
         <strong className="text-ink">Suggested, not a runbook.</strong> Verify each step before running it. Built from links in the
         graph only; it can't know what was actually written before the crash.

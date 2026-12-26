@@ -24,22 +24,24 @@ export function SxTopBar({ actions, onSwitchDb, onHome, onPanel, onReset }: {
   const setTheme = useUiLayout((s) => s.setTheme);
   const theme = resolveSxTheme(pick);
   return (
-    <header className="relative z-30 flex h-14 shrink-0 items-center gap-4 border-b-2 border-[var(--sx-brand)] bg-[var(--sx-surface)] px-4">
+    <header className="relative z-30 flex h-14 shrink-0 items-center gap-2 border-b-2 border-[var(--sx-brand)] bg-[var(--sx-surface)] px-4">
       <h1 className="sr-only">LegacyLens: explore the legacy system</h1>
       <Wordmark onHome={onHome} />
-      <div className="flex min-w-0 flex-1 items-center gap-3 [&_[data-tour=ask]]:block">
-        <div className="w-[260px] shrink-0 [&>div]:!w-full"><SearchBox actions={actions} /></div>
+      <div className="flex min-w-0 flex-1 items-center gap-2 [&_[data-tour=ask]]:block">
+        <div className="w-[190px] shrink-0 transition-[width] duration-150 focus-within:w-[225px] [&>div]:!w-full"><SearchBox actions={actions} /></div>
         <div className="min-w-0 max-w-[640px] flex-1"><AskBar /></div>
       </div>
       <RoleSeg />
-      <button type="button" className="sx-icon-btn !w-auto gap-1.5 px-2.5 text-xs font-medium"
-        title="Analyze PR diff (dry-run)" onClick={() => usePrDialog.getState().setOpen(true)}>
-        <GitPullRequest className="h-3.5 w-3.5" /> Analyze PR
-      </button>
-      <button type="button" className="sx-icon-btn !w-auto gap-1.5 px-2.5 text-xs font-medium"
-        title="Junk Finder & Compliance Audit Log" onClick={() => useAuditDialog.getState().openTo("orphans")}>
-        <ClipboardList className="h-3.5 w-3.5" /> Junk &amp; Audit
-      </button>
+      <div className="flex shrink-0 items-center divide-x divide-[var(--sx-hairline)] border border-[var(--sx-hairline)] bg-[var(--sx-surface)]">
+        <button type="button" className="sx-icon-btn !w-auto gap-1.5 border-0 px-2.5 text-xs font-medium"
+          title="Analyze PR diff (dry-run)" onClick={() => usePrDialog.getState().setOpen(true)}>
+          <GitPullRequest className="h-3.5 w-3.5" /> Analyze PR
+        </button>
+        <button type="button" className="sx-icon-btn !w-auto gap-1.5 border-0 px-2.5 text-xs font-medium"
+          title="Junk Finder & Compliance Audit Log" onClick={() => useAuditDialog.getState().openTo("orphans")}>
+          <ClipboardList className="h-3.5 w-3.5" /> Junk &amp; Audit
+        </button>
+      </div>
       <Status onSwitchDb={onSwitchDb} />
       {devMode() && <QueryTime />}
       <button type="button" className="sx-icon-btn" aria-label={`Switch to ${theme === "dark" ? "light" : "dark"} theme`} title="Theme"
