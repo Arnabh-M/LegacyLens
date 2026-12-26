@@ -27,9 +27,9 @@ export function SxTopBar({ actions, onSwitchDb, onHome, onPanel, onReset }: {
     <header className="relative z-30 flex h-14 shrink-0 items-center gap-2 border-b-2 border-[var(--sx-brand)] bg-[var(--sx-surface)] px-4">
       <h1 className="sr-only">LegacyLens: explore the legacy system</h1>
       <Wordmark onHome={onHome} />
-      <div className="flex min-w-0 flex-1 items-center gap-2 [&_[data-tour=ask]]:block">
-        <div className="w-[190px] shrink-0 transition-[width] duration-150 focus-within:w-[225px] [&>div]:!w-full"><SearchBox actions={actions} /></div>
-        <div className="min-w-0 max-w-[640px] flex-1"><AskBar /></div>
+      <div className="flex min-w-0 flex-1 items-center gap-2 overflow-visible [&_[data-tour=ask]]:block">
+        <SearchBox actions={actions} />
+        <AskBar />
       </div>
       <RoleSeg />
       <div className="flex shrink-0 items-center divide-x divide-[var(--sx-hairline)] border border-[var(--sx-hairline)] bg-[var(--sx-surface)]">

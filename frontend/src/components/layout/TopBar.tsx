@@ -33,8 +33,10 @@ export function TopBar({ actions, onSwitchDb, onHome }: { actions: GraphActions;
       ) : (
         <Logo size={30} />
       )}
-      <div className="w-[190px] shrink-0 [&>div]:!w-full"><SearchBox actions={actions} /></div>
-      <AskBar />
+      <div className="flex min-w-0 flex-1 items-center gap-2 overflow-visible">
+        <SearchBox actions={actions} />
+        <AskBar />
+      </div>
       <div className="ml-auto flex shrink-0 items-center gap-2">
         <div className="flex items-center divide-x divide-line overflow-hidden rounded-full border border-line bg-raised">
           <button type="button" onClick={() => usePrDialog.getState().setOpen(true)}

@@ -24,10 +24,14 @@ export function SearchBox({ actions }: { actions: GraphActions }) {
   const theme = useSession((s) => s.theme);
   const [text, setText] = useState("");
   const [open, setOpen] = useState(false);
+  const [hovered, setHovered] = useState(false);
+  const [focused, setFocused] = useState(false);
   const [active, setActive] = useState(0);
   const q = useDebounced(text.trim(), 150);
   const listId = useId();
   const wrap = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const leaveTimer = useRef<number | null>(null);
 
   const res = useQuery({
     queryKey: ["search", q],
@@ -41,12 +45,27 @@ export function SearchBox({ actions }: { actions: GraphActions }) {
   useEffect(() => {
     const close = (e: MouseEvent) => { if (!wrap.current?.contains(e.target as Node)) setOpen(false); };
     document.addEventListener("mousedown", close);
-    return () => document.removeEventListener("mousedown", close);
+    return () => {
+      document.removeEventListener("mousedown", close);
+      if (leaveTimer.current !== null) window.clearTimeout(leaveTimer.current);
+    };
   }, []);
+
+  const enter = () => {
+    if (leaveTimer.current !== null) {
+      window.clearTimeout(leaveTimer.current);
+      leaveTimer.current = null;
+    }
+    setHovered(true);
+  };
+  const leave = () => {
+    if (leaveTimer.current !== null) window.clearTimeout(leaveTimer.current);
+    leaveTimer.current = window.setTimeout(() => setHovered(false), 220);
+  };
 
   const choose = (h: SearchHit) => {
     setOpen(false);
-    (document.getElementById(SEARCH_ID) as HTMLInputElement | null)?.blur();
+    inputRef.current?.blur();
     void actions.reveal(h.id);
   };
 
@@ -54,23 +73,53 @@ export function SearchBox({ actions }: { actions: GraphActions }) {
     if (e.key === "ArrowDown") { e.preventDefault(); setOpen(true); setActive((a) => Math.min(a + 1, hits.length - 1)); }
     if (e.key === "ArrowUp") { e.preventDefault(); setActive((a) => Math.max(a - 1, 0)); }
     if (e.key === "Enter" && hits[active]) { e.preventDefault(); choose(hits[active]); }
-    if (e.key === "Escape") { setOpen(false); (e.target as HTMLInputElement).blur(); }
+    if (e.key === "Escape") { setOpen(false); setHovered(false); inputRef.current?.blur(); }
   };
 
   const show = open && q.length >= 2;
+  const expanded = hovered || focused || text.trim().length > 0 || show;
+
   return (
-    <div ref={wrap} className="relative w-[440px] max-w-full">
-      <div className="flex h-[38px] items-center gap-2.5 rounded-[10px] border border-line bg-raised px-3 focus-within:border-accent focus-within:shadow-[0_0_0_3px_color-mix(in_srgb,var(--ll-accent)_25%,transparent)]">
-        {res.isFetching ? <Loader2 className="h-4 w-4 animate-spin text-muted" aria-hidden /> : <Search className="h-4 w-4 text-muted" aria-hidden />}
-        <input id={SEARCH_ID} value={text} placeholder="Search programs, data items, tables, jobs…"
-          role="combobox" aria-expanded={show} aria-controls={listId} aria-autocomplete="list"
+    <div
+      ref={wrap}
+      onMouseEnter={enter}
+      onMouseLeave={leave}
+      title={expanded ? undefined : "Search nodes (/)"}
+      className={`relative shrink-0 transition-[width] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
+        expanded ? "w-[240px] max-w-full" : "w-[38px]"
+      }`}
+    >
+      <div
+        onClick={() => inputRef.current?.focus()}
+        className={`flex h-[38px] items-center rounded-[10px] border border-line bg-raised focus-within:border-accent focus-within:shadow-[0_0_0_3px_color-mix(in_srgb,var(--ll-accent)_25%,transparent)] ${
+          expanded ? "gap-2 px-3" : "cursor-pointer justify-center px-0"
+        }`}
+      >
+        {res.isFetching ? <Loader2 className="h-4 w-4 shrink-0 animate-spin text-muted" aria-hidden /> : <Search className="h-4 w-4 shrink-0 text-muted" aria-hidden />}
+        <input
+          ref={inputRef}
+          id={SEARCH_ID}
+          value={text}
+          placeholder="Search nodes…"
+          aria-label="Search programs, data items, tables, jobs"
+          role="combobox"
+          aria-expanded={show}
+          aria-controls={listId}
+          aria-autocomplete="list"
           aria-activedescendant={show && hits[active] ? `${listId}-${active}` : undefined}
-          onChange={(e) => { setText(e.target.value); setOpen(true); }} onFocus={() => setOpen(true)} onKeyDown={onKey}
-          className="h-full flex-1 bg-transparent text-ink outline-none placeholder:text-muted" style={{ outline: "none" }} />
-        <Kbd>/</Kbd>
+          onChange={(e) => { setText(e.target.value); setOpen(true); }}
+          onFocus={() => { setFocused(true); setOpen(true); }}
+          onBlur={() => setFocused(false)}
+          onKeyDown={onKey}
+          className={`h-full bg-transparent text-ink outline-none placeholder:text-muted ${
+            expanded ? "min-w-0 flex-1 opacity-100" : "w-0 min-w-0 opacity-0 pointer-events-none"
+          }`}
+          style={{ outline: "none" }}
+        />
+        {expanded && <Kbd>/</Kbd>}
       </div>
       {show && (
-        <div className="ll-panel ll-enter absolute left-0 right-0 top-11 z-40 p-1.5">
+        <div className="ll-panel ll-enter absolute left-0 top-11 z-[60] w-[360px] max-w-[calc(100vw-2rem)] p-1.5">
           {res.isError && <p className="p-3 text-sm text-danger">{errorText(res.error)}</p>}
           {res.isSuccess && hits.length === 0 && (
             <p className="p-3 text-sm text-muted">Nothing matches “{q}”. Try part of a name, e.g. <span className="font-mono">ACCT</span> or <span className="font-mono">CUST</span>.</p>
