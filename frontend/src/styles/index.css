@@ -96,6 +96,16 @@
 /* The action plan's traffic strip grows in from the left once the result arrives (D-076). */
 @keyframes ll-grow { from { transform: scaleX(0); } }
 .ll-grow { animation: ll-grow 600ms ease-out both; transform-origin: left; }
+/* Living directional flow overlay for LineageLens Sankey ribbons. */
+@keyframes ll-flow { to { stroke-dashoffset: -24; } }
+.ll-flow-line {
+  stroke-dasharray: 6 6;
+  animation: ll-flow 1.4s linear infinite;
+}
+.ll-flow-line[data-active="true"] { animation-duration: 0.85s; }
+@media (prefers-reduced-motion: reduce) {
+  .ll-flow-line { animation: none !important; }
+}
 /* Traffic-light text colour, passed as --tone (not an inline `color`, which the Schematic
    workspace turns to ink on purpose for per-type colours). */
 .ll-tone { color: var(--tone); }

@@ -1,9 +1,16 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Activity, Loader2, Maximize, Minus, Plus, Waypoints } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
+import { api } from "../../api/endpoints";
 import { useGraph } from "../../store/graph";
 import { useSession } from "../../store/session";
 import { LABELS } from "../../theme/labels";
-import { buildFlow, flowHeight, layoutFlow, linkPath, NODE_W, type FlowKind } from "./lineage";
+import { startImpact } from "../impact/start";
+import { Button } from "../ui/Button";
+import {
+  buildFlow, clampZoom, fitTransform, flowHeight, layoutFlow, linkPath, NODE_W,
+  stageCounts, stageHeading, traceChain, traceLinkChain, type FlowKind,
+} from "./lineage";
 import type { LensResult } from "./result";
 import { selectEverywhere } from "./select";
 
@@ -19,96 +26,374 @@ const KIND: Record<FlowKind, { text: string; stroke: string; dash?: string }> = 
   starts: { text: "is started by", stroke: "stroke-muted" },
 };
 
+const PREFERRED_FIELDS = ["ACCT-ID", "CUST-ACCT-NO"] as const;
+const TRANSITION = "opacity 160ms cubic-bezier(0.22, 1, 0.36, 1)";
+
 function useSize<T extends HTMLElement>() {
   const ref = useRef<T>(null);
   const [size, setSize] = useState({ w: 0, h: 0 });
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
-    const ro = new ResizeObserver(([e]) => { if (e) setSize({ w: e.contentRect.width, h: e.contentRect.height }); });
+    const ro = new ResizeObserver(([e]) => {
+      if (e) setSize({ w: e.contentRect.width, h: e.contentRect.height });
+    });
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
   return [ref, size] as const;
 }
 
-/** Data lineage as a Sankey: data items → programs (and columns) → tables → jobs. Link width =
- * how many links it stands for. Click a block to select it everywhere. */
+/** Resolve a real sample Field from the active graph (preferring ACCT-ID / CUST-ACCT-NO). */
+async function resolveSampleFieldId(): Promise<string | null> {
+  const loaded = Object.values(useGraph.getState().view.nodes).filter((n) => n.label === "Field");
+  for (const name of PREFERRED_FIELDS) {
+    const exact = loaded.find((n) => n.name.toUpperCase() === name);
+    if (exact) return exact.id;
+  }
+  for (const name of PREFERRED_FIELDS) {
+    try {
+      const hits = await api.search(name, 8);
+      const exact = hits.find((h) => h.label === "Field" && h.name.toUpperCase() === name);
+      if (exact) return exact.id;
+    } catch { /* fall through */ }
+  }
+  if (loaded[0]) return loaded[0].id;
+  for (const q of ["ACCT", "CUST", "A"]) {
+    try {
+      const hits = await api.search(q, 8);
+      const hit = hits.find((h) => h.label === "Field");
+      if (hit) return hit.id;
+    } catch { /* try next */ }
+  }
+  return null;
+}
+
+/** Living Sankey data lineage: fields → programs (and columns) → tables → jobs. */
 export function LineageLens({ result }: { result: LensResult }) {
   const theme = useSession((s) => s.theme);
   const selected = useGraph((s) => s.selected);
   const flow = useMemo(() => buildFlow(result), [result]);
+  const counts = useMemo(() => stageCounts(flow), [flow]);
+
   const [box, size] = useSize<HTMLDivElement>();
-  const [hover, setHover] = useState<string | null>(null);
-  const pad = { x: 16, y: 12 };
-  const width = Math.max(320, size.w - 2 * pad.x);
-  const height = flowHeight(flow, Math.max(200, size.h - 2 * pad.y));
-  const lay = useMemo(() => layoutFlow(flow, width, height), [flow, width, height]);
-  const focus = hover ?? (selected && flow.nodes.some((n) => n.id === selected) ? selected : null);
-  const near = (l: { source: string; target: string }) => focus === null || l.source === focus || l.target === focus;
-  const kinds = [...new Set(flow.links.map((l) => l.kind))];
-  const name = new Map(flow.nodes.map((n) => [n.id, n.name]));
+  const [hoverNode, setHoverNode] = useState<string | null>(null);
+  const [hoverLink, setHoverLink] = useState<{ source: string; target: string; kind: FlowKind } | null>(null);
+  const [flowOn, setFlowOn] = useState(true);
+  const [sampling, setSampling] = useState(false);
+  const [sampleError, setSampleError] = useState<string | null>(null);
+  const [vp, setVp] = useState({ k: 1, x: 0, y: 0 });
+
+  const dragRef = useRef<{ active: boolean; moved: boolean; sx: number; sy: number; ox: number; oy: number }>({
+    active: false, moved: false, sx: 0, sy: 0, ox: 0, oy: 0,
+  });
+  const suppressClick = useRef(false);
+  const didInitFit = useRef(false);
+
+  const pad = { x: 24, y: 40 };
+  const layoutW = Math.max(520, size.w ? size.w - 2 * pad.x : 720);
+  const layoutH = flowHeight(flow, Math.max(260, size.h ? size.h - 2 * pad.y - 36 : 360));
+  const contentW = layoutW + 2 * pad.x;
+  const contentH = layoutH + 2 * pad.y;
+  const lay = useMemo(() => layoutFlow(flow, layoutW, layoutH), [flow, layoutW, layoutH]);
+
+  const fitView = useCallback(() => {
+    if (!size.w || !size.h) return;
+    setVp(fitTransform(contentW, contentH, size.w, size.h, 16));
+  }, [contentW, contentH, size.w, size.h]);
+
+  // Auto-fit when a new flow loads or first layout dimensions settle.
+  useEffect(() => {
+    didInitFit.current = false;
+  }, [flow]);
+
+  useEffect(() => {
+    if (!didInitFit.current && size.w > 0 && size.h > 0 && flow.links.length > 0) {
+      didInitFit.current = true;
+      fitView();
+    }
+  }, [size.w, size.h, flow.links.length, fitView]);
+
+  // Cursor-anchored wheel zoom with non-passive listener so e.preventDefault() always works.
+  useEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      const rect = el.getBoundingClientRect();
+      const mx = e.clientX - rect.left;
+      const my = e.clientY - rect.top;
+      const factor = e.deltaY < 0 ? 1.12 : 0.89;
+      setVp((prev) => {
+        const nk = clampZoom(prev.k * factor);
+        const ratio = nk / prev.k;
+        return { k: nk, x: mx - (mx - prev.x) * ratio, y: my - (my - prev.y) * ratio };
+      });
+    };
+    el.addEventListener("wheel", onWheel, { passive: false });
+    return () => el.removeEventListener("wheel", onWheel);
+  }, [box]);
+
+  const zoomCenter = (factor: number) => {
+    const cx = (size.w || 600) / 2;
+    const cy = (size.h || 400) / 2;
+    setVp((prev) => {
+      const nk = clampZoom(prev.k * factor);
+      const ratio = nk / prev.k;
+      return { k: nk, x: cx - (cx - prev.x) * ratio, y: cy - (cy - prev.y) * ratio };
+    });
+  };
+
+  // Full-chain spotlighting (hover node > hover ribbon > selected node in flow).
+  const activeNode = hoverNode ?? (!hoverLink && selected && flow.nodes.some((n) => n.id === selected) ? selected : null);
+  const trace = useMemo(() => {
+    if (hoverLink) return traceLinkChain(flow, hoverLink.source, hoverLink.target);
+    if (activeNode) return traceChain(flow, activeNode);
+    return null;
+  }, [flow, hoverLink, activeNode]);
+
+  const nameById = useMemo(() => new Map(flow.nodes.map((n) => [n.id, n.name])), [flow.nodes]);
   const last = flow.columns.length - 1;
+
+  const runSampleLineage = async () => {
+    setSampling(true);
+    setSampleError(null);
+    try {
+      const id = await resolveSampleFieldId();
+      if (!id) {
+        setSampleError("No field found in the active database yet.");
+        return;
+      }
+      await startImpact(id);
+    } catch {
+      setSampleError("Could not start sample lineage trace.");
+    } finally {
+      setSampling(false);
+    }
+  };
 
   if (flow.links.length === 0) {
     return (
-      <div className="p-6 text-[13px] text-muted">
-        <p className="font-semibold text-ink">No data flow in this result.</p>
-        <p className="mt-1">Lineage shows how a data item flows: data item → programs → tables → jobs. Open the impact of a data item (for example CUST-ACCT-NO) or a table to see one.</p>
+      <div className="flex h-full items-center justify-center p-6">
+        <div className="ll-panel max-w-md p-5">
+          <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-muted">
+            <Waypoints className="h-4 w-4 text-accent-text" aria-hidden /> Data Lineage Blueprint
+          </div>
+          <p className="mt-2 text-[14px] font-semibold text-ink">No data flow in this view yet.</p>
+          <p className="mt-1 text-[13px] text-muted">
+            Lineage traces left-to-right across stages: fields &amp; copybooks → programs &amp; columns → data stores → batch jobs.
+          </p>
+          <div className="mt-4 flex flex-wrap items-center gap-2">
+            <Button size="sm" tone="primary" onClick={() => void runSampleLineage()} disabled={sampling}>
+              {sampling ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Waypoints className="h-3.5 w-3.5" />}
+              {sampling ? "Tracing field…" : "Trace sample field lineage"}
+            </Button>
+            {sampleError && <span className="text-xs text-danger">{sampleError}</span>}
+          </div>
+        </div>
       </div>
     );
   }
+
   return (
     <div className="flex h-full flex-col">
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-line px-4 py-2.5 text-xs">
-        {kinds.map((k) => (
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-line px-4 py-2 text-xs">
+        {[...new Set(flow.links.map((l) => l.kind))].map((k) => (
           <span key={k} className="inline-flex items-center gap-1.5 text-muted">
-            <svg width="22" height="8" aria-hidden><line x1="1" y1="4" x2="21" y2="4" className={KIND[k].stroke} strokeWidth={4} strokeDasharray={KIND[k].dash} /></svg>
+            <svg width="22" height="8" aria-hidden>
+              <line x1="1" y1="4" x2="21" y2="4" className={KIND[k].stroke} strokeWidth={4} strokeDasharray={KIND[k].dash} />
+            </svg>
             {KIND[k].text}
           </span>
         ))}
-        <span className="ml-auto text-muted">Width = number of links</span>
+        <span className="ml-auto text-muted">Width = link count</span>
       </div>
-      <svg width={width + 2 * pad.x} height={26} className="shrink-0" aria-hidden>
-        {flow.columns.map((c, i) => {
-          const x = pad.x + (last === 0 ? 0 : (i * (width - NODE_W)) / last);
-          const anchor = i === 0 || last === 0 ? "start" : i === last ? "end" : "middle";
-          return (
-            <text key={c} x={anchor === "end" ? x + NODE_W : anchor === "middle" ? x + NODE_W / 2 : x} y={18} textAnchor={anchor}
-              className="fill-muted text-[11px] font-semibold uppercase tracking-wider">{c}</text>
-          );
-        })}
-      </svg>
-      <div ref={box} className="min-h-0 flex-1 overflow-auto">
-        <svg width={width + 2 * pad.x} height={height + 2 * pad.y} role="img"
-          aria-label={`Lineage: ${flow.nodes.length} items in ${flow.columns.length} columns (${flow.columns.join(", ")}), ${flow.links.length} flows`}>
-          <g transform={`translate(${pad.x},${pad.y})`}>
-            {lay.links.map((l) => (
-              <path key={`${l.source}|${l.target}`} d={linkPath(l)} fill="none" className={KIND[l.kind].stroke}
-                strokeWidth={l.w} strokeDasharray={KIND[l.kind].dash} strokeOpacity={near(l) ? (focus ? 0.85 : 0.45) : 0.1}>
-                <title>{`${name.get(l.source)} → ${name.get(l.target)}: ${KIND[l.kind].text} (${l.value} link${l.value === 1 ? "" : "s"})`}</title>
-              </path>
-            ))}
-            {lay.nodes.map((n) => {
-              const right = n.col < last || last === 0;
-              const dim = focus !== null && focus !== n.id && !flow.links.some((l) => near(l) && (l.source === n.id || l.target === n.id));
+
+      <div
+        ref={box}
+        className="relative min-h-0 flex-1 overflow-hidden select-none"
+        style={{ cursor: dragRef.current.active ? "grabbing" : "grab" }}
+        onPointerDown={(e) => {
+          if (e.button !== 0 || (e.target as HTMLElement).closest("button")) return;
+          dragRef.current = { active: true, moved: false, sx: e.clientX, sy: e.clientY, ox: vp.x, oy: vp.y };
+          (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+        }}
+        onPointerMove={(e) => {
+          const d = dragRef.current;
+          if (!d.active) return;
+          const dx = e.clientX - d.sx;
+          const dy = e.clientY - d.sy;
+          if (!d.moved && Math.hypot(dx, dy) > 4) d.moved = true;
+          if (d.moved) setVp((prev) => ({ ...prev, x: d.ox + dx, y: d.oy + dy }));
+        }}
+        onPointerUp={(e) => {
+          if (dragRef.current.moved) suppressClick.current = true;
+          dragRef.current.active = false;
+          if ((e.currentTarget as HTMLElement).hasPointerCapture(e.pointerId)) {
+            (e.currentTarget as HTMLElement).releasePointerCapture(e.pointerId);
+          }
+        }}
+      >
+        <svg
+          width="100%"
+          height="100%"
+          role="img"
+          aria-label={`Lineage: ${flow.nodes.length} items in ${flow.columns.length} columns (${flow.columns.join(", ")}), ${flow.links.length} flows`}
+        >
+          <g transform={`translate(${vp.x}, ${vp.y}) scale(${vp.k})`}>
+            {/* Stage vertical guides & drafting headers */}
+            {flow.columns.map((c, i) => {
+              const colX = pad.x + (last === 0 ? 0 : (i * (layoutW - NODE_W)) / last);
+              const anchor = i === 0 || last === 0 ? "start" : i === last ? "end" : "middle";
+              const tx = anchor === "end" ? colX + NODE_W : anchor === "middle" ? colX + NODE_W / 2 : colX;
               return (
-                <g key={n.id} className="cursor-pointer" opacity={dim ? 0.35 : 1}
-                  onClick={() => selectEverywhere(n.id)} onMouseEnter={() => setHover(n.id)} onMouseLeave={() => setHover(null)}>
-                  <rect x={n.x} y={n.y} width={NODE_W} height={n.h} rx={2} fill={LABELS[n.label].color[theme]}
-                    className={n.id === selected ? "stroke-ink" : ""} strokeWidth={n.id === selected ? 2 : 0} />
-                  <text x={right ? n.x + NODE_W + 6 : n.x - 6} y={n.y + n.h / 2} dy="0.35em" textAnchor={right ? "start" : "end"}
-                    className={`fill-ink font-mono text-[11px] ${n.id === selected ? "font-bold" : ""}`}
-                    style={{ paintOrder: "stroke", stroke: "var(--ll-surface)", strokeWidth: 3 }}>
-                    {n.name}
+                <g key={c}>
+                  <line
+                    x1={colX + NODE_W / 2} y1={pad.y - 8}
+                    x2={colX + NODE_W / 2} y2={pad.y + layoutH + 8}
+                    className="stroke-line" strokeDasharray="3 4" strokeOpacity={0.7}
+                  />
+                  <text
+                    x={tx} y={20} textAnchor={anchor}
+                    className="fill-muted font-mono text-[10.5px] font-semibold tracking-[0.14em]"
+                  >
+                    {stageHeading(c)} ({counts[i] ?? 0})
                   </text>
-                  <title>{`${n.name} (${LABELS[n.label].plain}): ${n.value} link${n.value === 1 ? "" : "s"}`}</title>
                 </g>
               );
             })}
+
+            <g transform={`translate(${pad.x},${pad.y})`}>
+              {/* Base Sankey ribbons */}
+              {lay.links.map((l) => {
+                const key = `${l.source}|${l.target}`;
+                const inChain = trace ? trace.links.has(key) : true;
+                const op = trace ? (inChain ? 0.92 : 0.12) : 0.56;
+                const d = linkPath(l);
+                return (
+                  <g key={key}>
+                    <path
+                      d={d}
+                      fill="none"
+                      className={KIND[l.kind].stroke}
+                      strokeWidth={l.w}
+                      strokeDasharray={KIND[l.kind].dash}
+                      strokeOpacity={op}
+                      style={{ transition: TRANSITION, cursor: "pointer" }}
+                      onMouseEnter={() => setHoverLink({ source: l.source, target: l.target, kind: l.kind })}
+                      onMouseLeave={() => setHoverLink(null)}
+                    >
+                      <title>{`${nameById.get(l.source)} → ${nameById.get(l.target)}: ${KIND[l.kind].text} (${l.value} link${l.value === 1 ? "" : "s"})`}</title>
+                    </path>
+                    {flowOn && (
+                      <path
+                        d={d}
+                        fill="none"
+                        pointerEvents="none"
+                        className="ll-flow-line stroke-surface"
+                        data-active={trace && inChain ? "true" : undefined}
+                        strokeWidth={Math.max(1.2, Math.min(3, l.w * 0.35))}
+                        strokeOpacity={trace ? (inChain ? 0.72 : 0.05) : 0.32}
+                        style={{ transition: TRANSITION }}
+                      />
+                    )}
+                  </g>
+                );
+              })}
+
+              {/* Sankey stage nodes */}
+              {lay.nodes.map((n) => {
+                const right = n.col < last || last === 0;
+                const inChain = trace ? trace.nodes.has(n.id) : true;
+                const isFocus = n.id === selected || n.id === hoverNode;
+                return (
+                  <g
+                    key={n.id}
+                    className="cursor-pointer"
+                    opacity={trace ? (inChain ? 1 : 0.12) : 1}
+                    style={{ transition: TRANSITION }}
+                    onClick={() => {
+                      if (suppressClick.current) { suppressClick.current = false; return; }
+                      selectEverywhere(n.id);
+                    }}
+                    onMouseEnter={() => setHoverNode(n.id)}
+                    onMouseLeave={() => setHoverNode(null)}
+                  >
+                    {trace && inChain && (
+                      <rect
+                        x={n.x - 2} y={n.y - 2} width={NODE_W + 4} height={n.h + 4} rx={3}
+                        fill="none" className="stroke-ink" strokeWidth={isFocus ? 2 : 1} strokeOpacity={0.75}
+                      />
+                    )}
+                    <rect
+                      x={n.x} y={n.y} width={NODE_W} height={n.h} rx={2}
+                      fill={LABELS[n.label].color[theme]}
+                      className={n.id === selected ? "stroke-ink" : ""}
+                      strokeWidth={n.id === selected ? 2 : 0}
+                    />
+                    <text
+                      x={right ? n.x + NODE_W + 6 : n.x - 6}
+                      y={n.y + n.h / 2}
+                      dy="0.35em"
+                      textAnchor={right ? "start" : "end"}
+                      className={`fill-ink font-mono text-[11px] ${isFocus ? "font-bold" : ""}`}
+                      style={{ paintOrder: "stroke", stroke: "var(--ll-surface)", strokeWidth: 3 }}
+                    >
+                      {n.name}
+                    </text>
+                    <title>{`${n.name} (${LABELS[n.label].plain}): ${n.value} link${n.value === 1 ? "" : "s"}`}</title>
+                  </g>
+                );
+              })}
+            </g>
           </g>
         </svg>
+
+        {/* Top-right floating pan/zoom/flow drafting toolbar */}
+        <div className="absolute right-3 top-3 flex items-center border border-line-strong bg-surface">
+          <button type="button" className="flex h-7 items-center gap-1 px-2 text-xs font-medium text-ink hover:bg-raised"
+            title="Fit lineage diagram" onClick={fitView}>
+            <Maximize className="h-3.5 w-3.5" /> Fit
+          </button>
+          <span className="h-4 w-px bg-line" aria-hidden />
+          <button type="button" className="flex h-7 w-7 items-center justify-center text-ink hover:bg-raised"
+            aria-label="Zoom out" title="Zoom out" onClick={() => zoomCenter(0.8)}>
+            <Minus className="h-3.5 w-3.5" />
+          </button>
+          <span className="min-w-[44px] text-center font-mono text-[11px] text-muted">{Math.round(vp.k * 100)}%</span>
+          <button type="button" className="flex h-7 w-7 items-center justify-center text-ink hover:bg-raised"
+            aria-label="Zoom in" title="Zoom in" onClick={() => zoomCenter(1.25)}>
+            <Plus className="h-3.5 w-3.5" />
+          </button>
+          <span className="h-4 w-px bg-line" aria-hidden />
+          <button type="button" aria-pressed={flowOn}
+            className={`flex h-7 items-center gap-1 px-2 text-xs font-medium hover:bg-raised ${flowOn ? "text-accent-text" : "text-muted"}`}
+            title="Toggle directional flow animation" onClick={() => setFlowOn((v) => !v)}>
+            <Activity className="h-3.5 w-3.5" /> Flow
+          </button>
+        </div>
+
+        {/* Permanently mounted bottom-left inspection readout bar */}
+        <div className="pointer-events-none absolute bottom-3 left-3 border border-line bg-surface px-2.5 py-1.5 font-mono text-[11px] text-muted">
+          {hoverLink ? (
+            <span>
+              <span className="font-semibold text-ink">{nameById.get(hoverLink.source)} → {nameById.get(hoverLink.target)}</span>
+              {" · "}{KIND[hoverLink.kind].text}
+              {trace ? ` · ${trace.upstreamCount} upstream · ${trace.downstreamCount} downstream` : ""}
+            </span>
+          ) : activeNode && trace ? (
+            <span>
+              <span className="font-semibold text-ink">{nameById.get(activeNode)}</span>
+              {` · ${trace.upstreamCount} upstream · ${trace.downstreamCount} downstream`}
+            </span>
+          ) : (
+            <span>
+              {flow.columns.length} stages · {flow.links.length} flows · Hover to trace full chain · Drag to pan · Scroll to zoom
+            </span>
+          )}
+        </div>
       </div>
+
       {flow.unlinked > 0 && (
         <p className="border-t border-line px-4 py-2 text-xs text-muted">
           {flow.unlinked} item{flow.unlinked === 1 ? " has" : "s have"} no data-flow link here (business rules, calls between programs, steps): see the Table or Cards lens.

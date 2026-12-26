@@ -145,3 +145,109 @@ export function flowHeight(flow: Flow, available: number): number {
   const busiest = Math.max(0, ...flow.columns.map((_, i) => flow.nodes.filter((n) => n.col === i).length));
   return Math.max(available, busiest * 16 + 20);
 }
+
+// ---------------------------------------------------------------------------------- chain & zoom
+
+export const ZOOM_MIN = 0.45;
+export const ZOOM_MAX = 2.2;
+
+export interface ChainTrace {
+  nodes: Set<string>;
+  links: Set<string>;
+  upstreamCount: number;
+  downstreamCount: number;
+}
+
+const linkKey = (source: string, target: string) => `${source}|${target}`;
+
+function walkReach(adj: Map<string, string[]>, start: string): Set<string> {
+  const seen = new Set<string>();
+  const stack = [...(adj.get(start) ?? [])];
+  while (stack.length) {
+    const id = stack.pop()!;
+    if (seen.has(id) || id === start) continue;
+    seen.add(id);
+    for (const nxt of adj.get(id) ?? []) {
+      if (!seen.has(nxt)) stack.push(nxt);
+    }
+  }
+  return seen;
+}
+
+function buildAdjacency(flow: Flow) {
+  const up = new Map<string, string[]>();
+  const down = new Map<string, string[]>();
+  for (const l of flow.links) {
+    down.set(l.source, [...(down.get(l.source) ?? []), l.target]);
+    up.set(l.target, [...(up.get(l.target) ?? []), l.source]);
+  }
+  return { up, down };
+}
+
+/** Trace the full connected upstream + downstream chain of `focusId` in the Sankey flow. */
+export function traceChain(flow: Flow, focusId: string): ChainTrace {
+  const { up, down } = buildAdjacency(flow);
+  const upNodes = walkReach(up, focusId);
+  const downNodes = walkReach(down, focusId);
+  const nodes = new Set<string>([focusId, ...upNodes, ...downNodes]);
+  const upSet = new Set<string>([focusId, ...upNodes]);
+  const downSet = new Set<string>([focusId, ...downNodes]);
+  const links = new Set<string>();
+  for (const l of flow.links) {
+    const inUp = upSet.has(l.source) && upSet.has(l.target);
+    const inDown = downSet.has(l.source) && downSet.has(l.target);
+    if (inUp || inDown) links.add(linkKey(l.source, l.target));
+  }
+  return { nodes, links, upstreamCount: upNodes.size, downstreamCount: downNodes.size };
+}
+
+/** Trace the full upstream chain of `source` and downstream chain of `target` through a ribbon. */
+export function traceLinkChain(flow: Flow, source: string, target: string): ChainTrace {
+  const { up, down } = buildAdjacency(flow);
+  const upNodes = walkReach(up, source);
+  const downNodes = walkReach(down, target);
+  const upSet = new Set<string>([source, ...upNodes]);
+  const downSet = new Set<string>([target, ...downNodes]);
+  const nodes = new Set<string>([...upSet, ...downSet]);
+  const links = new Set<string>([linkKey(source, target)]);
+  for (const l of flow.links) {
+    if ((upSet.has(l.source) && upSet.has(l.target)) || (downSet.has(l.source) && downSet.has(l.target))) {
+      links.add(linkKey(l.source, l.target));
+    }
+  }
+  return { nodes, links, upstreamCount: upSet.size, downstreamCount: downSet.size };
+}
+
+/** Node count per stage column, in column order. */
+export function stageCounts(flow: Flow): number[] {
+  return flow.columns.map((_, i) => flow.nodes.filter((n) => n.col === i).length);
+}
+
+/** Stage short uppercase label for drafting headers. */
+export function stageHeading(colName: string): string {
+  if (colName.startsWith("Data items")) return "FIELDS";
+  if (colName.startsWith("Programs")) return "PROGRAMS";
+  if (colName.startsWith("Tables")) return "DATA STORES";
+  if (colName.startsWith("Jobs")) return "JOBS";
+  return colName.toUpperCase();
+}
+
+export function clampZoom(k: number, min = ZOOM_MIN, max = ZOOM_MAX): number {
+  return Math.min(max, Math.max(min, k));
+}
+
+export function fitTransform(
+  contentW: number,
+  contentH: number,
+  viewW: number,
+  viewH: number,
+  pad = 24,
+): { k: number; x: number; y: number } {
+  if (contentW <= 0 || contentH <= 0 || viewW <= 0 || viewH <= 0) return { k: 1, x: 0, y: 0 };
+  const availW = Math.max(40, viewW - pad * 2);
+  const availH = Math.max(40, viewH - pad * 2);
+  const k = clampZoom(Math.min(availW / contentW, availH / contentH, 1.15));
+  const x = (viewW - contentW * k) / 2;
+  const y = (viewH - contentH * k) / 2;
+  return { k, x, y };
+}
