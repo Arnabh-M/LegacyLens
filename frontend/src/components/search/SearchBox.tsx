@@ -60,8 +60,14 @@ export function SearchBox({ actions }: { actions: GraphActions }) {
   const show = open && q.length >= 2;
   return (
     <div ref={wrap} className="relative w-[440px] max-w-full">
-      <div className="flex h-[38px] items-center gap-2.5 rounded-[10px] border border-line bg-raised px-3 focus-within:border-accent focus-within:shadow-[0_0_0_3px_color-mix(in_srgb,var(--ll-accent)_25%,transparent)]">
-        {res.isFetching ? <Loader2 className="h-4 w-4 animate-spin text-muted" aria-hidden /> : <Search className="h-4 w-4 text-muted" aria-hidden />}
+      <div
+        className="flex h-[38px] items-center gap-2 rounded-[12px]! border border-transparent! px-3
+          transition-[border-color,box-shadow] duration-[180ms] hover:border-orange-400! focus-within:border-amber-400!
+          focus-within:shadow-[0_0_0_3px_color-mix(in_srgb,var(--ll-accent)_26%,transparent)]! motion-reduce:transition-none
+          [&>kbd]:rounded-[5px]! [&>kbd]:border-orange-400/40 [&>kbd]:bg-orange-400/10 [&>kbd]:text-orange-200"
+        style={{ background: "linear-gradient(var(--color-black), var(--color-black)) padding-box, linear-gradient(110deg, var(--ll-accent), var(--color-orange-800)) border-box" }}
+      >
+        {res.isFetching ? <Loader2 className="h-4 w-4 animate-spin shrink-0 text-orange-400" aria-hidden /> : <Search className="h-4 w-4 shrink-0 text-orange-400" aria-hidden />}
         <input id={SEARCH_ID} value={text} placeholder="Search programs, data items, tables, jobs…"
           role="combobox" aria-expanded={show} aria-controls={listId} aria-autocomplete="list"
           aria-activedescendant={show && hits[active] ? `${listId}-${active}` : undefined}

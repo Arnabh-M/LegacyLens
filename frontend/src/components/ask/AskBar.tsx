@@ -56,13 +56,19 @@ export function AskBar() {
 
   return (
     <div ref={wrap} data-tour="ask" className="relative hidden min-w-0 flex-1 xl:block">
-      <div className="flex h-[38px] items-center gap-2.5 rounded-[10px] border border-line bg-raised px-3 focus-within:border-accent focus-within:shadow-[0_0_0_3px_color-mix(in_srgb,var(--ll-accent)_25%,transparent)]">
-        {busy ? <Loader2 className="h-4 w-4 shrink-0 animate-spin text-accent-text" aria-hidden /> : <Sparkles className="h-4 w-4 shrink-0 text-accent-text" aria-hidden />}
+      <div
+        className="flex h-[38px] items-center gap-2 rounded-[12px]! border border-transparent! px-3
+          transition-[border-color,box-shadow] duration-[180ms] hover:border-orange-400! focus-within:border-amber-400!
+          focus-within:shadow-[0_0_0_3px_color-mix(in_srgb,var(--ll-accent)_26%,transparent)]! motion-reduce:transition-none
+          [&>kbd]:rounded-[5px]! [&>kbd]:border-orange-400/40 [&>kbd]:bg-orange-400/10 [&>kbd]:text-orange-200"
+        style={{ background: "linear-gradient(var(--color-black), var(--color-black)) padding-box, linear-gradient(110deg, var(--ll-accent), var(--color-amber-500) 32%, var(--color-orange-700)) border-box" }}
+      >
+        {busy ? <Loader2 className="h-4 w-4 shrink-0 animate-spin text-amber-400" aria-hidden /> : <Sparkles className="drop-shadow-sm drop-shadow-orange-400/50 h-4 w-4 shrink-0 text-amber-400" aria-hidden />}
         <input id={ASK_ID} value={text} placeholder="Ask: “What is affected if CUST-ACCT-NO changes length?”"
           aria-label="Ask a question in plain English" role="combobox" aria-expanded={showExamples} aria-controls={listId}
           aria-activedescendant={showExamples && active >= 0 ? `${listId}-${active}` : undefined}
           onChange={(e) => { setText(e.target.value); setActive(-1); }} onFocus={() => setOpen(true)} onKeyDown={onKey}
-          className="h-full min-w-0 flex-1 bg-transparent text-ink outline-none placeholder:text-muted" style={{ outline: "none" }} />
+          className="h-full min-w-0 flex-1 bg-transparent text-ink outline-none placeholder:text-slate-400" style={{ outline: "none" }} />
         {text.trim() ? <span className="flex shrink-0 items-center gap-1 text-xs text-muted"><CornerDownLeft className="h-3.5 w-3.5" aria-hidden /> to ask</span> : <Kbd>A</Kbd>}
       </div>
       {showExamples && (
