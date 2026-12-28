@@ -77,7 +77,7 @@ export function SearchBox({ actions }: { actions: GraphActions }) {
   };
 
   const show = open && q.length >= 2;
-  const expanded = hovered || focused || text.trim().length > 0 || show;
+  const expanded = hovered || focused || text.trim().length > 0;
 
   return (
     <div
@@ -86,7 +86,7 @@ export function SearchBox({ actions }: { actions: GraphActions }) {
       onMouseLeave={leave}
       title={expanded ? undefined : "Search nodes (/)"}
       className={`relative shrink-0 transition-[width] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
-        expanded ? "w-[240px] max-w-full" : "w-[38px]"
+        expanded ? "w-[300px] max-w-full" : "w-[38px]"
       }`}
     >
       <div
@@ -109,7 +109,7 @@ export function SearchBox({ actions }: { actions: GraphActions }) {
           aria-activedescendant={show && hits[active] ? `${listId}-${active}` : undefined}
           onChange={(e) => { setText(e.target.value); setOpen(true); }}
           onFocus={() => { setFocused(true); setOpen(true); }}
-          onBlur={() => setFocused(false)}
+          onBlur={() => { setFocused(false); setOpen(false); }}
           onKeyDown={onKey}
           className={`h-full bg-transparent text-ink outline-none placeholder:text-muted ${
             expanded ? "min-w-0 flex-1 opacity-100" : "w-0 min-w-0 opacity-0 pointer-events-none"
@@ -119,7 +119,7 @@ export function SearchBox({ actions }: { actions: GraphActions }) {
         {expanded && <Kbd>/</Kbd>}
       </div>
       {show && (
-        <div className="ll-panel ll-enter absolute left-0 top-11 z-[60] w-[360px] max-w-[calc(100vw-2rem)] p-1.5">
+        <div className="ll-panel ll-enter absolute left-0 top-11 z-[60] w-[440px] max-w-[calc(100vw-2rem)] p-1.5">
           {res.isError && <p className="p-3 text-sm text-danger">{errorText(res.error)}</p>}
           {res.isSuccess && hits.length === 0 && (
             <p className="p-3 text-sm text-muted">Nothing matches “{q}”. Try part of a name, e.g. <span className="font-mono">ACCT</span> or <span className="font-mono">CUST</span>.</p>

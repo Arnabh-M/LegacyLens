@@ -61,6 +61,11 @@ export function ConnectScreen({ onDone, onHome }: { onDone: () => void; onHome?:
     refetchInterval: (q) => (q.state.data?.warm === false || q.state.error ? 2000 : false),
   });
 
+  // null while the health check is in flight (the button shows a skeleton, not a wrong guess).
+  const datasetName = health.isError
+    ? "Demo bank"
+    : formatDatasetLabel(health.data?.dataset, health.data?.datasetLabel);
+
   const [hoodOpen, setHoodOpen] = useState(false);
   const [form, setForm] = useState({ uri: "bolt://neo4j:7687", user: "neo4j", password: "", database: "neo4j" });
   const [result, setResult] = useState<ConnectResponse | null>(null);
@@ -232,7 +237,7 @@ export function ConnectScreen({ onDone, onHome }: { onDone: () => void; onHome?:
                 Connect to a graph
               </h2>
               <p className="mt-1 text-sm text-muted">
-                Start with the synthetic bank demo, or connect your own Neo4j database.
+                Start with the demo database, or connect your own Neo4j database.
               </p>
 
               {/* Front Door Primary Action */}
@@ -240,16 +245,20 @@ export function ConnectScreen({ onDone, onHome }: { onDone: () => void; onHome?:
                 type="button"
                 disabled={connect.isPending}
                 onClick={() => connect.mutate({ demo: true })}
-                className="mt-5 inline-flex h-12 w-full items-center justify-center gap-2 rounded-[10px] border border-accent bg-accent px-5 text-[15px] font-semibold text-on-accent transition-[transform,opacity] duration-[180ms] ease-out hover:-translate-y-px hover:opacity-95 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:translate-y-0 motion-reduce:transition-none motion-reduce:hover:translate-y-0"
+                className="mt-5 inline-flex min-h-14 w-full items-center justify-center gap-3 rounded-[10px] py-2 border border-accent bg-accent px-5 text-[15px] font-semibold text-on-accent transition-[transform,opacity] duration-[180ms] ease-out hover:-translate-y-px hover:opacity-95 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:translate-y-0 motion-reduce:transition-none motion-reduce:hover:translate-y-0"
               >
                 {connect.isPending && connect.variables?.demo ? (
                   <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
                 ) : (
                   <Play className="h-4 w-4 fill-current" aria-hidden />
                 )}
-                <span>Use the demo database</span>
-                <span className="font-medium opacity-80">
-                  · {formatDatasetLabel(health.data?.dataset, health.data?.datasetLabel) ?? "synthetic bank"}
+                <span className="flex min-w-0 flex-col items-start text-left leading-tight">
+                  <span>Use the demo database</span>
+                  {datasetName ? (
+                    <span className="text-xs font-medium opacity-80">{datasetName}</span>
+                  ) : (
+                    <span aria-hidden className="mt-1 h-3 w-36 animate-pulse rounded bg-on-accent/20" />
+                  )}
                 </span>
               </button>
 
