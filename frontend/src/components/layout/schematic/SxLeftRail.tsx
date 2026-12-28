@@ -1,7 +1,6 @@
-import { ChevronLeft } from "lucide-react";
+import { PanelLeftClose } from "lucide-react";
 
 import type { NodeLabel } from "../../../api/types";
-import { useLens, type GroupBy } from "../../../store/lens";
 import { useSession } from "../../../store/session";
 import { useUiLayout } from "../../../store/uiLayout";
 import { LABEL_ORDER, namesFor } from "../../../theme/labels";
@@ -19,9 +18,8 @@ const CONF = [
 ] as const;
 
 /**
- * Left rail (GRAPH_UI_PROMPT §8): Show (types with tag and live count), Edge confidence (with the
- * line style each one uses: the legend), Risk, Group by, and the layout-is-locked note. The filters
- * only hide things on the drawing; every count and export still includes them.
+ * Left rail (context-aware for base Graph view): Show (types with tag and live count),
+ * Edge confidence (with the line style each one uses: the legend), and Risk.
  */
 export function SxLeftRail({ onCollapse }: { onCollapse: () => void }) {
   const result = useLensResult();
@@ -29,9 +27,8 @@ export function SxLeftRail({ onCollapse }: { onCollapse: () => void }) {
   const hiddenTypes = useUiLayout((s) => s.hiddenTypes);
   const hiddenConf = useUiLayout((s) => s.hiddenConfidence);
   const hiddenRisk = useUiLayout((s) => s.hiddenRisk);
-  const { toggleType, toggleConfidence, toggleRisk } = useUiLayout.getState();
-  const groupBy = useLens((s) => s.groupBy);
-  const setGroupBy = useLens((s) => s.setGroupBy);
+  const { toggleType, toggleConfidence, toggleRisk, resetFilters } = useUiLayout.getState();
+  const activeFilterCount = hiddenTypes.length + hiddenConf.length + hiddenRisk.length;
 
   const counts: Partial<Record<NodeLabel, number>> = {};
   for (const n of result.nodes) counts[n.label] = (counts[n.label] ?? 0) + 1;
@@ -40,10 +37,20 @@ export function SxLeftRail({ onCollapse }: { onCollapse: () => void }) {
   const types = LABEL_ORDER.filter((l) => l !== "Unknown" && ((counts[l] ?? 0) > 0 || hiddenTypes.includes(l)));
 
   return (
-    <aside aria-label="Filters and legend" className="flex h-full flex-col gap-5 overflow-y-auto bg-[var(--sx-surface)] px-4 py-3.5">
-      <div className="flex items-center">
+    <aside aria-label="Filters and legend" className="sx-slide-right flex h-full flex-col gap-5 overflow-y-auto bg-[var(--sx-surface)] px-4 py-3.5">
+      <div className="flex items-center gap-1.5">
         <Label>Show</Label>
-        <button type="button" className="sx-icon-btn ml-auto -mr-2" aria-label="Collapse filters ([)" title="Collapse ([)" onClick={onCollapse}><ChevronLeft className="h-4 w-4" /></button>
+        <span className="ml-auto flex items-center gap-1">
+          {activeFilterCount > 0 && (
+            <button type="button" onClick={resetFilters} title="Reset all filters"
+              className="border border-[var(--sx-hairline)] px-1.5 py-0.5 text-[11px] font-medium text-[var(--sx-brand-text)] hover:border-[var(--sx-brand)] hover:bg-[var(--sx-surface-alt)]">
+              Reset
+            </button>
+          )}
+          <button type="button" className="sx-icon-btn -mr-2" aria-label="Hide filters and legend [" title="Hide filters &amp; legend [" onClick={onCollapse}>
+            <PanelLeftClose className="h-4 w-4" />
+          </button>
+        </span>
       </div>
       <div className="-mt-4 grid">
         {types.map((l) => (
@@ -87,21 +94,6 @@ export function SxLeftRail({ onCollapse }: { onCollapse: () => void }) {
           })}
         </div>
       </div>
-
-      <div>
-        <Label>Group by</Label>
-        <select aria-label="Group by" value={groupBy} onChange={(e) => setGroupBy(e.target.value as GroupBy)}
-          className="mt-2 w-full border border-[var(--sx-ink)] bg-[var(--sx-surface)] px-2 py-1.5 text-[12px] text-[var(--sx-ink)]">
-          <option value="area">Business area</option>
-          <option value="cluster">Cluster (calls each other a lot)</option>
-        </select>
-        <p className="mt-1 text-[11px] text-[var(--sx-ink-muted)]">Used by the Matrix and Cards lenses.</p>
-      </div>
-
-      <div className="flex-1" />
-      <p className="border-t border-[var(--sx-hairline)] pt-2.5 text-[11px] leading-snug text-[var(--sx-ink-muted)]">
-        Layout is locked. Expanding a group never moves the rest of the map.
-      </p>
     </aside>
   );
 }

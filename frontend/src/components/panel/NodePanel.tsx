@@ -1,14 +1,15 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Check, Copy, Crosshair, FolderClosed, FolderOpen, Network, ShieldCheck, Waypoints, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, Copy, Crosshair, FolderClosed, FolderOpen, FolderTree, MoreHorizontal, Network, ShieldCheck, Waypoints, X } from "lucide-react";
 
 import { errorText } from "../../api/client";
 import { api, qk } from "../../api/endpoints";
 import type { NodeDetail } from "../../api/types";
+import { useExplainPrefs } from "../../store/explain";
 import { useGraph } from "../../store/graph";
 import { useImpact } from "../../store/impact";
 import { useSession } from "../../store/session";
-import { LABELS, displayName } from "../../theme/labels";
+import { LABELS, displayName, namesFor } from "../../theme/labels";
 import { TraceDataFlowButton } from "../dataflow/DataFlowTab";
 import { ExplanationPanel } from "../explain/ExplanationPanel";
 import { isCompound } from "../graph/model";
@@ -18,16 +19,25 @@ import { RecoveryGuide } from "../recovery/RecoveryGuide";
 import { Button } from "../ui/Button";
 import { Term } from "../ui/Term";
 import { Skeleton } from "../ui/Toaster";
-import { Tech, TypeBadge } from "../ui/TypeBadge";
-import { Neighbours } from "./Neighbours";
+import { Neighbours, classifyConnections, type ConnectionBucket } from "./Neighbours";
 import { RiskBadge, RiskBreakdown } from "./RiskBreakdown";
 import { SourceViewer } from "./SourceViewer";
 import { formatMcpContext } from "./mcp";
 import { summarize } from "./summary";
 
-type InspectorTab = "overview" | "source" | "properties";
+type InspectorTab = "overview" | "connections" | "source" | "properties";
 
-export function NodePanel({ id, actions }: { id: string; actions: GraphActions }) {
+/** Strip leaked COBOL header copyright boilerplate at display time without modifying summary.ts. */
+function cleanSummary(text: string): string {
+  return text
+    .replace(/\bcopyright\s*(\(c\))?[^.]{0,80}?all\s+rights\s+reserved\.?/gi, "")
+    .replace(/\ball\s+rights\s+reserved\.?/gi, "")
+    .replace(/\s+([.,;:])/g, "$1")
+    .replace(/\s{2,}/g, " ")
+    .trim();
+}
+
+export function NodePanel({ id, actions, hideClose = false }: { id: string; actions: GraphActions; hideClose?: boolean }) {
   const q = useQuery({ queryKey: qk.node(id), queryFn: () => api.node(id) });
   const select = useGraph((s) => s.select);
   if (q.isLoading) return <PanelSkeleton />;
@@ -38,11 +48,12 @@ export function NodePanel({ id, actions }: { id: string; actions: GraphActions }
         <Button className="mt-3" size="sm" onClick={() => void q.refetch()}>Try again</Button>
       </div>
     );
-  return <Detail d={q.data} actions={actions} onClose={() => select(null)} />;
+  return <Detail d={q.data} actions={actions} onClose={() => select(null)} hideClose={hideClose} />;
 }
 
-function Detail({ d, actions, onClose }: { d: NodeDetail; actions: GraphActions; onClose: () => void }) {
+function Detail({ d, actions, onClose, hideClose }: { d: NodeDetail; actions: GraphActions; onClose: () => void; hideClose: boolean }) {
   const role = useSession((s) => s.role) ?? "architect";
+  const explainAuto = useExplainPrefs((s) => s.auto);
   const open = useGraph((s) => isCompound(s.view, d.node.id));
   const onMap = useGraph((s) => Boolean(s.view.nodes[d.node.id]));
   const focusOn = useGraph((s) => s.focusOn);
@@ -50,8 +61,25 @@ function Detail({ d, actions, onClose }: { d: NodeDetail; actions: GraphActions;
   const impactOn = useImpact((s) => s.params !== null);
   const impactStart = useImpact((s) => s.params?.startId);
   const [mcpCopied, setMcpCopied] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuRef = useRef<HTMLDivElement>(null);
   const [tab, setTab] = useState<InspectorTab>("overview");
-  useEffect(() => setTab("overview"), [d.node.id]);
+  const [connBucket, setConnBucket] = useState<ConnectionBucket>("all");
+  const nbQuery = useQuery({ queryKey: qk.neighbors(d.node.id), queryFn: () => api.neighbors(d.node.id, 60) });
+  const nb = useMemo(
+    () => classifyConnections(d.node.id, nbQuery.data?.nodes ?? [], nbQuery.data?.edges ?? []),
+    [nbQuery.data, d.node.id],
+  );
+  const connTotal = nbQuery.data?.totalAvailable ?? nb.total;
+  useEffect(() => { setTab("overview"); setConnBucket("all"); setMenuOpen(false); }, [d.node.id]);
+  useEffect(() => {
+    if (!menuOpen) return;
+    const onDown = (e: MouseEvent) => { if (!menuRef.current?.contains(e.target as Node)) setMenuOpen(false); };
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") { e.stopPropagation(); setMenuOpen(false); } };
+    document.addEventListener("mousedown", onDown);
+    document.addEventListener("keydown", onKey, true);
+    return () => { document.removeEventListener("mousedown", onDown); document.removeEventListener("keydown", onKey, true); };
+  }, [menuOpen]);
 
   const { card } = d;
   // The map's copy may carry aggregates (riskMax, programCount) that the detail call doesn't.
@@ -62,19 +90,41 @@ function Detail({ d, actions, onClose }: { d: NodeDetail; actions: GraphActions;
     .filter((x): x is string => typeof x === "string");
   const hasSourceOrOps = Boolean(d.source) || node.label === "Job" || node.label === "Program";
   const sourceOpsCount = (d.source ? 1 : 0) + (node.label === "Job" || node.label === "Program" ? 1 : 0);
+  const canImpact = TRACEABLE.has(node.label) && impactStart !== node.id;
+  const showMapAction = () => {
+    if (impactOn) { useImpact.getState().exit(); void actions.reveal(node.id); }
+    else if (onMap) focusOn([node.id]);
+    else void actions.reveal(node.id);
+  };
+  const mapActionLabel = impactOn || !onMap ? "Show on map" : "Focus";
+  const hasOverflow = (EXPANDABLE.has(node.label) && onMap && !impactOn) || !impactOn || canImpact;
+  const summaryText = cleanSummary(summarize(node));
+  const theme = useSession((s) => s.theme);
+  const Icon = m.icon;
+  const badgeText = node.label === "Program"
+    ? "COBOL Program"
+    : node.label === "Field"
+      ? (typeof node.props.pic === "string" ? `Field · ${node.props.pic}` : "Field · PIC")
+      : namesFor(node.label, role).primary;
 
   return (
-    <div className="ll-enter flex flex-col">
-      <div className="sticky top-0 z-20 border-b border-line bg-surface/95 px-5 pb-3 pt-4 backdrop-blur-sm">
+    <div key={node.id} className="sx-tab-in flex h-full min-h-0 flex-col">
+      <div className="shrink-0 border-b border-line bg-surface px-5 pt-4">
         <header>
-          <div className="flex items-start gap-2">
+          <div className="flex items-center gap-2">
             <div className="flex flex-1 flex-wrap items-center gap-1.5">
-              <TypeBadge label={node.label} />
+              <span className="inline-flex h-6 items-center gap-1.5 rounded-full border border-line bg-raised px-2.5 text-xs font-medium"
+                style={{ color: m.color[theme] }}>
+                <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden />
+                <span className="text-ink">{badgeText}</span>
+              </span>
               {risk && <RiskBadge score={risk.score} band={risk.band} />}
             </div>
-            <button type="button" onClick={onClose} aria-label="Close details (Esc)" className="text-muted hover:text-ink">
-              <X className="h-4 w-4" />
-            </button>
+            {!hideClose && (
+              <button type="button" onClick={onClose} aria-label="Close details (Esc)" className="text-muted hover:text-ink">
+                <X className="h-4 w-4" />
+              </button>
+            )}
           </div>
           <h2 className={`mt-2.5 break-words text-[20px] font-bold tracking-tight ${m.mono ? "font-mono text-[18px]" : ""}`}>
             {displayName(node.label, node.name, role)}
@@ -82,10 +132,15 @@ function Detail({ d, actions, onClose }: { d: NodeDetail; actions: GraphActions;
           {where.length > 0 && <p className="mt-0.5 text-[12.5px] text-muted">{where.join(" › ")}</p>}
         </header>
 
-        <div className="mt-3 flex flex-wrap gap-1.5">
-          {TRACEABLE.has(node.label) && impactStart !== node.id && (
-            <Button size="sm" tone="primary" onClick={() => void startImpact(node.id)} title="Trace everything this could break (I)">
-              <Waypoints className="h-3.5 w-3.5" /> {node.label === "Field" ? "What breaks if this changes?" : "Show impact"}
+        <div className="mt-3 flex items-center gap-1.5">
+          {canImpact ? (
+            <Button size="sm" tone="primary" onClick={() => void startImpact(node.id)}
+              title={node.label === "Field" ? "What breaks if this changes? (I)" : "Trace everything this could break (I)"}>
+              <Waypoints className="h-3.5 w-3.5" /> Show impact
+            </Button>
+          ) : (
+            <Button size="sm" tone="ghost" className="border border-line bg-raised" onClick={showMapAction}>
+              <Crosshair className="h-3.5 w-3.5" /> {mapActionLabel}
             </Button>
           )}
           {node.label === "Field" && <TraceDataFlowButton fieldUid={node.id} />}
@@ -99,32 +154,47 @@ function Detail({ d, actions, onClose }: { d: NodeDetail; actions: GraphActions;
             {mcpCopied ? <Check className="h-3.5 w-3.5 text-ok" /> : <Copy className="h-3.5 w-3.5" />}
             {mcpCopied ? "Copied ✓" : "Copy MCP"}
           </Button>
+          {hasOverflow && (
+            <div ref={menuRef} className="relative ml-auto">
+              <Button size="sm" tone="ghost" aria-haspopup="menu" aria-expanded={menuOpen}
+                aria-label="More node actions" title="More actions" onClick={() => setMenuOpen((v) => !v)}>
+                <MoreHorizontal className="h-4 w-4" />
+              </Button>
+              {menuOpen && (
+                <div role="menu" aria-label="Node actions"
+                  className="ll-panel sx-pop-in absolute right-0 top-9 z-40 w-48 border border-line-strong bg-surface p-1 shadow-lg">
+                  {EXPANDABLE.has(node.label) && onMap && !impactOn && (
+                    <button type="button" role="menuitem"
+                      onClick={() => { setMenuOpen(false); void actions.toggle(node.id); }}
+                      className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-[12.5px] text-ink hover:bg-raised">
+                      {open ? <FolderClosed className="h-3.5 w-3.5 shrink-0" /> : <FolderOpen className="h-3.5 w-3.5 shrink-0" />}
+                      {open ? "Close group" : "Open group"}
+                    </button>
+                  )}
+                  {!impactOn && (
+                    <button type="button" role="menuitem" disabled={!onMap}
+                      onClick={() => { setMenuOpen(false); void actions.showConnections(node.id); }}
+                      className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-[12.5px] text-ink hover:bg-raised disabled:opacity-45">
+                      <Network className="h-3.5 w-3.5 shrink-0" /> Show connections
+                    </button>
+                  )}
+                  {canImpact && (
+                    <button type="button" role="menuitem"
+                      onClick={() => { setMenuOpen(false); showMapAction(); }}
+                      className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-[12.5px] text-ink hover:bg-raised">
+                      <Crosshair className="h-3.5 w-3.5 shrink-0" /> {mapActionLabel}
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
         </div>
 
-        <div className="mt-1.5 flex flex-wrap gap-1.5">
-          {EXPANDABLE.has(node.label) && onMap && !impactOn && (
-            <Button size="sm" tone={open ? "secondary" : "ghost"} onClick={() => void actions.toggle(node.id)}>
-              {open ? <FolderClosed className="h-3.5 w-3.5" /> : <FolderOpen className="h-3.5 w-3.5" />}
-              {open ? "Close" : "Open"}
-            </Button>
-          )}
-          {!impactOn && (
-            <Button size="sm" tone="ghost" onClick={() => void actions.showConnections(node.id)} disabled={!onMap}>
-              <Network className="h-3.5 w-3.5" /> Show connections
-            </Button>
-          )}
-          <Button size="sm" tone="ghost" onClick={() => {
-            if (impactOn) { useImpact.getState().exit(); void actions.reveal(node.id); }
-            else if (onMap) focusOn([node.id]);
-            else void actions.reveal(node.id);
-          }}>
-            <Crosshair className="h-3.5 w-3.5" /> {impactOn || !onMap ? "Show on map" : "Focus"}
-          </Button>
-        </div>
-
-        <div role="tablist" aria-label="Inspector sections" className="-mb-3 mt-3 flex gap-4 border-t border-line/60 pt-1">
+        <div role="tablist" aria-label="Inspector sections" className="mt-3 flex gap-3.5 overflow-x-auto border-t border-line/60 pt-1">
           {([
             ["overview", "Overview"],
+            ["connections", "Connections"],
             ["source", "Source & Ops"],
             ["properties", "Properties"],
           ] as const).map(([idTab, label]) => {
@@ -135,12 +205,17 @@ function Detail({ d, actions, onClose }: { d: NodeDetail; actions: GraphActions;
                 type="button"
                 role="tab"
                 aria-selected={active}
-                onClick={() => setTab(idTab)}
-                className={`inline-flex items-center gap-1.5 border-b-2 py-2 text-[12px] font-semibold transition-colors ${
+                onClick={() => { setTab(idTab); if (idTab === "connections") setConnBucket("all"); }}
+                className={`-mb-px inline-flex shrink-0 items-center gap-1.5 border-b-2 py-2 text-[12px] font-semibold transition-colors ${
                   active ? "border-accent text-ink" : "border-transparent text-muted hover:text-ink"
                 }`}
               >
                 {label}
+                {idTab === "connections" && connTotal > 0 && (
+                  <span className="inline-flex h-4 min-w-4 items-center justify-center rounded-full border border-line bg-raised px-1 font-mono text-[10px] text-ink">
+                    {connTotal}
+                  </span>
+                )}
                 {idTab === "source" && hasSourceOrOps && (
                   <span className="inline-flex h-4 min-w-4 items-center justify-center rounded-full border border-line bg-raised px-1 font-mono text-[10px] text-ink"
                     title="COBOL source or batch recovery data available">
@@ -153,17 +228,11 @@ function Detail({ d, actions, onClose }: { d: NodeDetail; actions: GraphActions;
         </div>
       </div>
 
-      <div key={tab} className="ll-tab-in flex flex-col gap-5 p-5">
+      <div key={tab} className="sx-tab-in min-h-0 flex-1 overflow-y-auto px-5 pb-5 pt-4">
+        <div className="flex flex-col gap-5">
         {tab === "overview" && (
           <>
-            <div>
-              <p className="leading-relaxed">{summarize(node)}</p>
-              {typeof node.props.communityId === "number" && (
-                <p className="mt-2 flex items-center gap-1.5 text-xs text-muted">
-                  Cluster <Tech>community {node.props.communityId}</Tech> <Term k="Community" />
-                </p>
-              )}
-            </div>
+            {!explainAuto && summaryText && <p className="leading-relaxed">{summaryText}</p>}
 
             <ExplanationPanel key={node.id} ids={[node.id]} bring={(ids) => actions.bring(ids, node.id)} />
 
@@ -196,43 +265,98 @@ function Detail({ d, actions, onClose }: { d: NodeDetail; actions: GraphActions;
               </section>
             )}
 
-            <Neighbours id={node.id} actions={actions} />
+            <section aria-label="Neighborhood summary" className="rounded-lg border border-line bg-raised/50 p-3">
+              <div className="mb-2 flex items-center justify-between gap-2">
+                <h3 className="ll-section !mb-0">Neighborhood</h3>
+                {connTotal > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => { setConnBucket("all"); setTab("connections"); }}
+                    className="text-[11.5px] font-medium text-muted hover:text-ink"
+                  >
+                    Explore all {connTotal} →
+                  </button>
+                )}
+              </div>
+              <div className="flex flex-wrap items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => { setConnBucket("upstream"); setTab("connections"); }}
+                  className="inline-flex items-center gap-1 rounded-md border border-info/30 bg-info/10 px-2.5 py-1 text-[11.5px] font-medium text-info transition-colors hover:border-info/60"
+                >
+                  <ArrowLeft className="h-3 w-3 shrink-0" aria-hidden />
+                  <span className="font-mono font-semibold">{nb.upstream.length}</span>
+                  <span>Upstream</span>
+                </button>
+                {nb.inside.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => { setConnBucket("inside"); setTab("connections"); }}
+                    className="inline-flex items-center gap-1 rounded-md border border-line bg-surface px-2.5 py-1 text-[11.5px] font-medium text-ink transition-colors hover:border-line-strong"
+                  >
+                    <FolderTree className="h-3 w-3 shrink-0 text-accent-text" aria-hidden />
+                    <span>Inside</span>
+                    <span className="font-mono font-semibold">({nb.inside.length})</span>
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => { setConnBucket("downstream"); setTab("connections"); }}
+                  className="inline-flex items-center gap-1 rounded-md border border-warn/30 bg-warn/10 px-2.5 py-1 text-[11.5px] font-medium text-warn transition-colors hover:border-warn/60"
+                >
+                  <span className="font-mono font-semibold">{nb.downstream.length}</span>
+                  <span>Downstream</span>
+                  <ArrowRight className="h-3 w-3 shrink-0" aria-hidden />
+                </button>
+              </div>
+            </section>
           </>
         )}
 
+        {tab === "connections" && (
+          <Neighbours id={node.id} actions={actions} nodeLabel={node.label} initialBucket={connBucket} />
+        )}
+
         {tab === "source" && (
-          <>
+          <div className="flex flex-col gap-4">
             {d.source ? (
               <SourceViewer detail={d} />
             ) : (
-              <p className="rounded-[10px] border border-line bg-raised p-3 text-xs text-muted">
+              <p className="rounded-[10px] border border-line bg-raised p-3.5 text-xs text-muted">
                 No local COBOL source snippet is attached to this node.
               </p>
             )}
 
             <RecoveryGuide key={`rg-${node.id}`} id={node.id} label={node.label} />
 
-            <section className="rounded-[10px] border border-line bg-raised p-3 text-xs">
+            <section className="rounded-[10px] border border-line bg-raised p-3.5 text-[12px]">
               <div className="flex items-center gap-1.5 font-semibold text-ink">
                 <ShieldCheck className="h-3.5 w-3.5 text-ok" aria-hidden />
                 <span>legacylens-mcp Agent Safety Gate</span>
               </div>
-              <p className="mt-1 leading-relaxed text-muted">
+              <p className="mt-1.5 leading-relaxed text-muted">
                 Use <b>Copy MCP</b> above to share grounded context with your IDE coding agent. Read-only tools
                 (<span className="font-mono">get_grounded_context</span>, <span className="font-mono">get_impact_and_blindspots</span>,{" "}
                 <span className="font-mono">check_change_gate</span>) automatically instruct agents to pause for human
                 verification on Tier 3 or unresolved calls.
               </p>
             </section>
-          </>
+          </div>
         )}
 
         {tab === "properties" && (
           <section>
             <h3 className="ll-section">Properties</h3>
-            <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-[12.5px]">
+            <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-[12.5px]">
               <dt className="text-muted">id</dt><dd className="break-all font-mono">{node.id}</dd>
-              {Object.entries(node.props).filter(([k]) => !k.startsWith("risk") || k === "riskScore" || k === "riskBand")
+              {typeof node.props.communityId === "number" && (
+                <div className="contents">
+                  <dt className="flex items-center gap-1 text-muted">Cluster <Term k="Community" /></dt>
+                  <dd className="font-mono">community {node.props.communityId}</dd>
+                </div>
+              )}
+              {Object.entries(node.props)
+                .filter(([k]) => k !== "communityId" && (!k.startsWith("risk") || k === "riskScore" || k === "riskBand"))
                 .map(([k, v]) => (
                   <div key={k} className="contents">
                     <dt className="text-muted">{k}</dt>
@@ -242,6 +366,7 @@ function Detail({ d, actions, onClose }: { d: NodeDetail; actions: GraphActions;
             </dl>
           </section>
         )}
+        </div>
       </div>
     </div>
   );

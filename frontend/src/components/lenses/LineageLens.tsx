@@ -1,7 +1,8 @@
-import { Activity, Loader2, Maximize, Minus, Plus, Waypoints } from "lucide-react";
+import { Activity, ChevronDown, Loader2, Maximize, Minus, Plus, Waypoints } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { useGraph } from "../../store/graph";
+import { useLens } from "../../store/lens";
 import { useSession } from "../../store/session";
 import { LABELS } from "../../theme/labels";
 import { startImpact } from "../impact/start";
@@ -47,6 +48,7 @@ function useSize<T extends HTMLElement>() {
 export function LineageLens({ result }: { result: LensResult }) {
   const theme = useSession((s) => s.theme);
   const selected = useGraph((s) => s.selected);
+  const setLens = useLens((s) => s.setLens);
   const flow = useMemo(() => buildFlow(result), [result]);
   const counts = useMemo(() => stageCounts(flow), [flow]);
 
@@ -54,9 +56,20 @@ export function LineageLens({ result }: { result: LensResult }) {
   const [hoverNode, setHoverNode] = useState<string | null>(null);
   const [hoverLink, setHoverLink] = useState<{ source: string; target: string; kind: FlowKind } | null>(null);
   const [flowOn, setFlowOn] = useState(true);
+  const [legendOpen, setLegendOpen] = useState(false);
   const [sampling, setSampling] = useState(false);
   const [sampleError, setSampleError] = useState<string | null>(null);
   const [vp, setVp] = useState({ k: 1, x: 0, y: 0 });
+  const legendRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!legendOpen) return;
+    const onDown = (e: MouseEvent) => { if (!legendRef.current?.contains(e.target as Node)) setLegendOpen(false); };
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") { e.stopPropagation(); setLegendOpen(false); } };
+    document.addEventListener("mousedown", onDown);
+    document.addEventListener("keydown", onKey, true);
+    return () => { document.removeEventListener("mousedown", onDown); document.removeEventListener("keydown", onKey, true); };
+  }, [legendOpen]);
 
   const dragRef = useRef<{ active: boolean; moved: boolean; sx: number; sy: number; ox: number; oy: number }>({
     active: false, moved: false, sx: 0, sy: 0, ox: 0, oy: 0,
@@ -171,16 +184,60 @@ export function LineageLens({ result }: { result: LensResult }) {
 
   return (
     <div className="flex h-full flex-col">
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-line px-4 py-2 text-xs">
-        {[...new Set(flow.links.map((l) => l.kind))].map((k) => (
-          <span key={k} className="inline-flex items-center gap-1.5 text-muted">
-            <svg width="22" height="8" aria-hidden>
-              <line x1="1" y1="4" x2="21" y2="4" className={KIND[k].stroke} strokeWidth={4} strokeDasharray={KIND[k].dash} />
-            </svg>
-            {KIND[k].text}
-          </span>
-        ))}
-        <span className="ml-auto text-muted">Width = link count</span>
+      {/* Non-overlapping top toolbar so stage headers like JOBS & SCREENS remain 100% clear */}
+      <div className="relative z-20 flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-line bg-raised/40 px-4 py-1.5">
+        <span className="font-mono text-[11.5px] text-muted">
+          {flow.columns.length} stages · {flow.links.length} flows
+        </span>
+        <div ref={legendRef} className="relative">
+          <div className="flex items-center rounded-md border border-line-strong bg-surface">
+            <button type="button" className="flex h-7 items-center gap-1 rounded-l-md px-2.5 text-xs font-medium text-ink hover:bg-raised"
+              title="Fit lineage diagram" onClick={fitView}>
+              <Maximize className="h-3.5 w-3.5" /> Fit
+            </button>
+            <span className="h-4 w-px bg-line" aria-hidden />
+            <button type="button" className="flex h-7 w-7 items-center justify-center text-ink hover:bg-raised"
+              aria-label="Zoom out" title="Zoom out" onClick={() => zoomCenter(0.8)}>
+              <Minus className="h-3.5 w-3.5" />
+            </button>
+            <span className="min-w-[44px] text-center font-mono text-[11.5px] text-muted">{Math.round(vp.k * 100)}%</span>
+            <button type="button" className="flex h-7 w-7 items-center justify-center text-ink hover:bg-raised"
+              aria-label="Zoom in" title="Zoom in" onClick={() => zoomCenter(1.25)}>
+              <Plus className="h-3.5 w-3.5" />
+            </button>
+            <span className="h-4 w-px bg-line" aria-hidden />
+            <button type="button" aria-pressed={flowOn}
+              className={`flex h-7 items-center gap-1 px-2.5 text-xs font-medium hover:bg-raised ${flowOn ? "text-accent-text" : "text-muted"}`}
+              title="Toggle directional flow animation" onClick={() => setFlowOn((v) => !v)}>
+              <Activity className="h-3.5 w-3.5" /> Flow
+            </button>
+            <span className="h-4 w-px bg-line" aria-hidden />
+            <button type="button" aria-haspopup="dialog" aria-expanded={legendOpen}
+              className={`flex h-7 items-center gap-1 rounded-r-md px-2.5 text-xs font-medium hover:bg-raised ${legendOpen ? "bg-raised text-ink" : "text-muted hover:text-ink"}`}
+              title="Show flow legend" onClick={() => setLegendOpen((v) => !v)}>
+              Legend <ChevronDown className="h-3.5 w-3.5" aria-hidden />
+            </button>
+          </div>
+          {legendOpen && (
+            <div role="dialog" aria-label="Lineage flow legend"
+              className="ll-panel sx-pop-in absolute right-0 top-9 z-30 w-72 rounded-lg border border-line-strong bg-surface p-3 text-xs shadow-xl">
+              <div className="mb-2 flex items-center justify-between border-b border-line pb-1.5">
+                <span className="font-semibold text-ink">Flow legend</span>
+                <span className="text-[11px] text-muted">Width = link count</span>
+              </div>
+              <ul className="grid gap-1.5">
+                {[...new Set(flow.links.map((l) => l.kind))].map((k) => (
+                  <li key={k} className="flex items-center gap-2 text-ink">
+                    <svg width="24" height="8" aria-hidden className="shrink-0">
+                      <line x1="1" y1="4" x2="23" y2="4" className={KIND[k].stroke} strokeWidth={4} strokeDasharray={KIND[k].dash} />
+                    </svg>
+                    <span>{KIND[k].text}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </div>
       </div>
 
       <div
@@ -229,7 +286,7 @@ export function LineageLens({ result }: { result: LensResult }) {
                   />
                   <text
                     x={tx} y={20} textAnchor={anchor}
-                    className="fill-muted font-mono text-[10.5px] font-semibold tracking-[0.14em]"
+                    className="fill-muted font-mono text-[11.5px] font-semibold tracking-[0.12em]"
                   >
                     {stageHeading(c)} ({counts[i] ?? 0})
                   </text>
@@ -310,8 +367,8 @@ export function LineageLens({ result }: { result: LensResult }) {
                       y={n.y + n.h / 2}
                       dy="0.35em"
                       textAnchor={right ? "start" : "end"}
-                      className={`fill-ink font-mono text-[11px] ${isFocus ? "font-bold" : ""}`}
-                      style={{ paintOrder: "stroke", stroke: "var(--ll-surface)", strokeWidth: 3 }}
+                      className={`fill-ink font-mono text-[12px] ${isFocus ? "font-bold" : ""}`}
+                      style={{ paintOrder: "stroke", stroke: "var(--sx-paper, var(--ll-canvas))", strokeWidth: 3.5, strokeLinejoin: "round" }}
                     >
                       {n.name}
                     </text>
@@ -323,32 +380,8 @@ export function LineageLens({ result }: { result: LensResult }) {
           </g>
         </svg>
 
-        {/* Top-right floating pan/zoom/flow drafting toolbar */}
-        <div className="absolute right-3 top-3 flex items-center border border-line-strong bg-surface">
-          <button type="button" className="flex h-7 items-center gap-1 px-2 text-xs font-medium text-ink hover:bg-raised"
-            title="Fit lineage diagram" onClick={fitView}>
-            <Maximize className="h-3.5 w-3.5" /> Fit
-          </button>
-          <span className="h-4 w-px bg-line" aria-hidden />
-          <button type="button" className="flex h-7 w-7 items-center justify-center text-ink hover:bg-raised"
-            aria-label="Zoom out" title="Zoom out" onClick={() => zoomCenter(0.8)}>
-            <Minus className="h-3.5 w-3.5" />
-          </button>
-          <span className="min-w-[44px] text-center font-mono text-[11px] text-muted">{Math.round(vp.k * 100)}%</span>
-          <button type="button" className="flex h-7 w-7 items-center justify-center text-ink hover:bg-raised"
-            aria-label="Zoom in" title="Zoom in" onClick={() => zoomCenter(1.25)}>
-            <Plus className="h-3.5 w-3.5" />
-          </button>
-          <span className="h-4 w-px bg-line" aria-hidden />
-          <button type="button" aria-pressed={flowOn}
-            className={`flex h-7 items-center gap-1 px-2 text-xs font-medium hover:bg-raised ${flowOn ? "text-accent-text" : "text-muted"}`}
-            title="Toggle directional flow animation" onClick={() => setFlowOn((v) => !v)}>
-            <Activity className="h-3.5 w-3.5" /> Flow
-          </button>
-        </div>
-
         {/* Permanently mounted bottom-left inspection readout bar */}
-        <div className="pointer-events-none absolute bottom-3 left-3 border border-line bg-surface px-2.5 py-1.5 font-mono text-[11px] text-muted">
+        <div className="pointer-events-none absolute bottom-3 left-3 rounded-md border border-line bg-surface/95 px-2.5 py-1.5 font-mono text-[12px] text-muted">
           {hoverLink ? (
             <span>
               <span className="font-semibold text-ink">{nameById.get(hoverLink.source)} → {nameById.get(hoverLink.target)}</span>
@@ -362,7 +395,7 @@ export function LineageLens({ result }: { result: LensResult }) {
             </span>
           ) : (
             <span>
-              {flow.columns.length} stages · {flow.links.length} flows · Hover to trace full chain · Drag to pan · Scroll to zoom
+              Hover to trace full chain · Drag to pan · Scroll to zoom
             </span>
           )}
         </div>
@@ -370,7 +403,14 @@ export function LineageLens({ result }: { result: LensResult }) {
 
       {flow.unlinked > 0 && (
         <p className="border-t border-line px-4 py-2 text-xs text-muted">
-          {flow.unlinked} item{flow.unlinked === 1 ? " has" : "s have"} no data-flow link here (business rules, calls between programs, steps): see the Table or Cards lens.
+          {flow.unlinked} item{flow.unlinked === 1 ? " has" : "s have"} no data-flow link here (business rules, calls between programs, steps): see{" "}
+          <button type="button" onClick={() => setLens("table")} className="font-medium text-ink underline decoration-line-strong underline-offset-2 hover:text-accent-text">
+            List
+          </button>{" "}
+          or{" "}
+          <button type="button" onClick={() => setLens("cards")} className="font-medium text-ink underline decoration-line-strong underline-offset-2 hover:text-accent-text">
+            Cards
+          </button>.
         </p>
       )}
     </div>

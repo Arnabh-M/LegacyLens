@@ -1,10 +1,10 @@
 import { useQuery } from "@tanstack/react-query";
-import { AlertTriangle, ShieldCheck, Sparkles } from "lucide-react";
-import { useState } from "react";
+import { AlertTriangle, ChevronDown, ChevronUp, Link2, Sparkles } from "lucide-react";
+import { useMemo, useState } from "react";
 
 import { errorText } from "../../api/client";
 import { api, qk } from "../../api/endpoints";
-import type { Sentence, Wording } from "../../api/types";
+import type { EvidenceRef } from "../../api/types";
 import { useExplainPrefs } from "../../store/explain";
 import { useSession } from "../../store/session";
 import { FollowUps } from "../ask/FollowUps";
@@ -12,12 +12,10 @@ import { Button } from "../ui/Button";
 import { Skeleton } from "../ui/Toaster";
 import { EvidenceChip } from "./EvidenceChip";
 import { defaultWording, sourceLine } from "./evidence";
-import { WordingToggle } from "./WordingToggle";
 
 /**
- * A grounded explanation (BUILD_PLAN §12): short sentences, each followed by the graph items it
- * is based on (click one to see it on the map), risks to watch, and questions to ask next.
- * Written by the LLM when a key is set, otherwise by rules; the footer says which.
+ * A 3-second scannable brief: crisp headline, spaced key points, subtle amber watch-out banner,
+ * and a collapsible "Grounded in N graph links" drawer for zero-repetition inspection on demand.
  */
 export function ExplanationPanel({ ids, question, bring, title = "Explain in plain English" }: {
   ids: string[]; question?: string; bring?: (ids: string[]) => Promise<void>; title?: string;
@@ -25,7 +23,9 @@ export function ExplanationPanel({ ids, question, bring, title = "Explain in pla
   const role = useSession((s) => s.role);
   const auto = useExplainPrefs((s) => s.auto);
   const setAuto = useExplainPrefs((s) => s.setAuto);
-  const [wording, setWording] = useState<Wording>(defaultWording(role));
+  const wording = defaultWording(role);
+  const [refsOpen, setRefsOpen] = useState(false);
+
   const q = useQuery({
     queryKey: qk.explain(ids, wording, question ?? ""),
     queryFn: ({ signal }) => api.explain({ nodeIds: ids, role: role ?? "architect", wording, ...(question ? { question } : {}) }, signal),
@@ -34,17 +34,34 @@ export function ExplanationPanel({ ids, question, bring, title = "Explain in pla
     retry: false,
   });
 
+  const refs = useMemo(() => {
+    if (!q.data) return [];
+    const seen = new Set<string>();
+    const out: EvidenceRef[] = [];
+    for (const s of [...q.data.summary, ...q.data.risks]) {
+      for (const ev of s.evidence) {
+        const key = `${ev.kind}:${ev.id}:${ev.name}`;
+        if (!seen.has(key)) {
+          seen.add(key);
+          out.push(ev);
+        }
+      }
+    }
+    return out;
+  }, [q.data]);
+
+  const lead = q.data?.summary[0]?.text ?? "";
+  const bullets = q.data?.summary.slice(1) ?? [];
+
   return (
-    <section aria-label="Explanation" className="rounded-xl border border-line p-3.5">
+    <section aria-label="Explanation" className="rounded-lg border border-line bg-raised/50 p-3.5">
       <header className="flex items-center gap-2">
         <Sparkles className="h-4 w-4 shrink-0 text-accent-text" aria-hidden />
         <h3 className="min-w-0 flex-1 truncate text-[13px] font-semibold">{title}</h3>
-        <WordingToggle value={wording} onChange={setWording} />
       </header>
       {!auto && (
-        <div className="mt-2">
-          <p className="text-xs text-muted">Every sentence shows the graph items it is based on. Written by AI when a key is set, otherwise from the graph by rules.</p>
-          <Button className="mt-2" size="sm" tone="primary" onClick={() => setAuto(true)}><Sparkles className="h-4 w-4" /> Explain</Button>
+        <div className="mt-2.5">
+          <Button size="sm" tone="primary" onClick={() => setAuto(true)}><Sparkles className="h-4 w-4" /> Explain</Button>
         </div>
       )}
       {auto && q.isFetching && !q.data && (
@@ -58,33 +75,54 @@ export function ExplanationPanel({ ids, question, bring, title = "Explain in pla
         </div>
       )}
       {auto && q.data && (
-        <div className={`mt-2 ${q.isFetching ? "opacity-60" : ""}`} aria-live="polite">
-          <Sentences items={q.data.summary} bring={bring} />
-          {q.data.risks.length > 0 && (
-            <>
-              <p className="mt-3 flex items-center gap-1.5 text-xs font-semibold text-warn"><AlertTriangle className="h-3.5 w-3.5" aria-hidden /> Watch out</p>
-              <Sentences items={q.data.risks} bring={bring} />
-            </>
+        <div className={`mt-2.5 ${q.isFetching ? "opacity-60" : ""}`} aria-live="polite">
+          {lead && <p className="text-[13.5px] font-medium leading-relaxed text-ink">{lead}</p>}
+          {bullets.length > 0 && (
+            <ul className="mt-2 grid gap-1.5">
+              {bullets.map((s, i) => (
+                <li key={i} className="flex items-start gap-2 text-[12.5px] leading-relaxed text-muted">
+                  <span aria-hidden className="mt-[7px] h-1.5 w-1.5 shrink-0 rounded-full bg-current opacity-55" />
+                  <span>{s.text}</span>
+                </li>
+              ))}
+            </ul>
           )}
+
+          {q.data.risks.length > 0 && (
+            <div className="mt-3 rounded-md border border-warn/30 bg-warn/10 px-3 py-2 text-[12.5px]">
+              <p className="flex items-center gap-1.5 font-semibold text-warn">
+                <AlertTriangle className="h-3.5 w-3.5 shrink-0" aria-hidden /> Watch out
+              </p>
+              <ul className="mt-1 grid gap-1 text-ink">
+                {q.data.risks.map((r, i) => <li key={i}>{r.text}</li>)}
+              </ul>
+            </div>
+          )}
+
+          {refs.length > 0 && (
+            <div className="mt-3 border-t border-line/70 pt-2.5">
+              <button
+                type="button"
+                aria-expanded={refsOpen}
+                onClick={() => setRefsOpen((v) => !v)}
+                title={sourceLine(q.data)}
+                className="inline-flex items-center gap-1.5 rounded-md border border-line bg-surface px-2.5 py-1 text-[11.5px] font-medium text-muted hover:text-ink"
+              >
+                <Link2 className="h-3 w-3 shrink-0" aria-hidden />
+                <span>Grounded in {refs.length} graph link{refs.length === 1 ? "" : "s"}</span>
+                {refsOpen ? <ChevronUp className="h-3.5 w-3.5" aria-hidden /> : <ChevronDown className="h-3.5 w-3.5" aria-hidden />}
+              </button>
+              {refsOpen && (
+                <div className="sx-tab-in mt-2 flex flex-wrap gap-1.5">
+                  {refs.map((ev) => <EvidenceChip key={ev.ref} ev={ev} bring={bring} />)}
+                </div>
+              )}
+            </div>
+          )}
+
           {q.data.followUps.length > 0 && <FollowUps items={q.data.followUps} />}
-          <p className="mt-3 flex items-start gap-1.5 text-[11.5px] text-muted">
-            <ShieldCheck className="mt-px h-3.5 w-3.5 shrink-0" aria-hidden /> {sourceLine(q.data)}
-          </p>
         </div>
       )}
     </section>
-  );
-}
-
-function Sentences({ items, bring }: { items: Sentence[]; bring?: (ids: string[]) => Promise<void> }) {
-  return (
-    <ul className="grid gap-1.5">
-      {items.map((s, i) => (
-        <li key={i} className="text-[13.5px] leading-relaxed">
-          {s.text}{" "}
-          {s.evidence.map((ev) => <EvidenceChip key={ev.ref} ev={ev} bring={bring} />)}
-        </li>
-      ))}
-    </ul>
   );
 }

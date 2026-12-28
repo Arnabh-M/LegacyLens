@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerE
 import type { GraphEdge, GraphNode, UnresolvedCall } from "../../../api/types";
 import { useGraph } from "../../../store/graph";
 import { useFlash } from "../../../store/flash";
+import { useLens } from "../../../store/lens";
 import { useSession } from "../../../store/session";
 import { useUiLayout } from "../../../store/uiLayout";
 import { LABELS, REL_TEXT, displayName } from "../../../theme/labels";
@@ -45,6 +46,7 @@ export function SchematicMap(p: SchematicMapProps) {
   const placementRef = useRef<Placement | null>(null);
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const [hover, setHover] = useState<{ w: Wire; x: number; y: number; pinned: boolean } | null>(null);
+  const [hoverNode, setHoverNode] = useState<string | null>(null);
   const selected = useGraph((s) => s.selected);
   const role = useSession((s) => s.role) ?? "architect";
   const hiddenTypes = useUiLayout((s) => s.hiddenTypes);
@@ -53,7 +55,7 @@ export function SchematicMap(p: SchematicMapProps) {
   const flash = useFlash((s) => s.flash);
 
   // A new subject = a new drawing: forget rows, clusters and the pinned label.
-  useEffect(() => { placementRef.current = null; setExpanded(new Set()); setHover(null); }, [p.startId]);
+  useEffect(() => { placementRef.current = null; setExpanded(new Set()); setHover(null); setHoverNode(null); }, [p.startId]);
 
   const d = useMemo(() => {
     const out = draw({
@@ -200,7 +202,7 @@ export function SchematicMap(p: SchematicMapProps) {
 
   const label = (b: Box): string => {
     if (b.kind === "cluster") return `${b.count} more, folded. Press Enter to show them.`;
-    if (b.kind === "chip") return `${b.count} programs only include the copybook: recompile and re-test. Press Enter to list them.`;
+    if (b.kind === "chip") return `${b.count} ${b.count === 1 ? "program only includes" : "programs only include"} the copybook: recompile and re-test. Press Enter to list them.`;
     const n = b.id ? p.nodes[b.id] : undefined;
     if (!n) return "";
     if (b.kind === "diamond") return `Unresolved call ${b.letter ?? ""}: ${n.name}`;
@@ -213,6 +215,44 @@ export function SchematicMap(p: SchematicMapProps) {
     const r = svgRef.current?.getBoundingClientRect();
     setHover({ w, x: e.clientX - (r?.left ?? 0), y: e.clientY - (r?.top ?? 0), pinned });
   };
+  const spotId = hoverNode ?? (hover?.w ? null : selected);
+  const spotPath = useMemo(() => {
+    if (!spotId) return null;
+    const wireKeys = new Set<string>();
+    const nodeIds = new Set<string>([spotId]);
+    // Walk upstream (incoming edges) and downstream (outgoing edges) across visible swimlane wires.
+    const upQ = [spotId];
+    const upSeen = new Set<string>([spotId]);
+    while (upQ.length) {
+      const cur = upQ.shift()!;
+      for (const w of d.wires) {
+        if (w.edges.some((e) => e.target === cur)) {
+          wireKeys.add(w.key);
+          for (const e of w.edges) {
+            nodeIds.add(e.source);
+            nodeIds.add(e.target);
+            if (!upSeen.has(e.source)) { upSeen.add(e.source); upQ.push(e.source); }
+          }
+        }
+      }
+    }
+    const downQ = [spotId];
+    const downSeen = new Set<string>([spotId]);
+    while (downQ.length) {
+      const cur = downQ.shift()!;
+      for (const w of d.wires) {
+        if (w.edges.some((e) => e.source === cur)) {
+          wireKeys.add(w.key);
+          for (const e of w.edges) {
+            nodeIds.add(e.source);
+            nodeIds.add(e.target);
+            if (!downSeen.has(e.target)) { downSeen.add(e.target); downQ.push(e.target); }
+          }
+        }
+      }
+    }
+    return { wireKeys, nodeIds };
+  }, [spotId, d.wires]);
 
   return (
     <div className="sx-paper absolute inset-0 overflow-hidden" data-tour="map">
@@ -230,24 +270,25 @@ export function SchematicMap(p: SchematicMapProps) {
               return (
                 <g key={c}>
                   <line x1={x} x2={x} y1={top - 48} y2={top - 36} style={{ stroke: "var(--sx-ink)", strokeWidth: 1 }} />
-                  <rect x={x - 15} y={top - 64} width={30} height={16}
+                  <rect x={x - 17} y={top - 66} width={34} height={18}
                     style={{ fill: has ? "var(--sx-surface)" : "var(--sx-paper)", stroke: color, strokeWidth: 1.2, strokeDasharray: has ? undefined : "2 2", transition: "stroke 150ms" }} />
-                  <text x={x} y={top - 52} textAnchor="middle" style={{ fill: color, fontFamily: "var(--sx-mono)", fontSize: 10.5, fontWeight: 600 }}>{c > 0 ? `+${c}` : c < 0 ? `−${-c}` : "0"}</text>
-                  <text x={x} y={top - 74} textAnchor="middle" style={{ fill: color, fontFamily: "var(--sx-mono)", fontSize: 9.5, fontWeight: 600, letterSpacing: 1.4 }}>{columnTitle(c, d.mode, p.nodes[p.startId])}</text>
+                  <text x={x} y={top - 53} textAnchor="middle" style={{ fill: color, fontFamily: "var(--sx-mono)", fontSize: 11.5, fontWeight: 600 }}>{c > 0 ? `+${c}` : c < 0 ? `−${-c}` : "0"}</text>
+                  <text x={x} y={top - 78} textAnchor="middle" style={{ fill: color, fontFamily: "var(--sx-mono)", fontSize: 11.5, fontWeight: 600, letterSpacing: 1.2 }}>{columnTitle(c, d.mode, p.nodes[p.startId])}</text>
                 </g>
               );
             })}
           </g>
           <g>
             {d.wires.map((w) => {
-              const hot = hover?.w.key === w.key || (selected !== null && w.edges.some((e) => e.source === selected || e.target === selected));
+              const hot = hover?.w.key === w.key || Boolean(spotPath?.wireKeys.has(w.key));
+              const dim = Boolean(hoverNode && spotPath && !spotPath.wireKeys.has(w.key));
               return (
                 <g key={w.key} data-sx-wire style={{ cursor: "pointer" }}
                   onPointerEnter={(e) => { if (!hover?.pinned) wireAt(w, e, false); }}
                   onPointerLeave={() => { if (!hover?.pinned) setHover(null); }}
                   onClick={(e) => wireAt(w, e, true)}>
                   <path d={w.d} style={{ fill: "none", stroke: "transparent", strokeWidth: 10 }} />
-                  <WirePath w={w} animate={!reduced()} hot={hot} />
+                  <WirePath w={w} animate={!reduced()} hot={hot} dim={dim} />
                 </g>
               );
             })}
@@ -256,10 +297,16 @@ export function SchematicMap(p: SchematicMapProps) {
             const n = b.id ? p.nodes[b.id] : undefined;
             const sel = Boolean(b.id && b.id === selected);
             const delay = Math.max(0, b.col - minCol) * 40;
+            const boxDim = flashed.size
+              ? Boolean(b.id && !flashed.has(b.id))
+              : Boolean(hoverNode && spotPath && (!b.id || !spotPath.nodeIds.has(b.id)));
+            const boxOpacity = flashed.size ? (boxDim ? 0.35 : 1) : (boxDim ? 0.22 : 1);
             return (
               <g key={b.key} data-sx-key={b.key} tabIndex={0} role="button" aria-label={label(b)} aria-pressed={b.kind === "node" ? sel : undefined}
                 aria-expanded={b.kind === "cluster" || b.kind === "chip" ? expanded.has(b.key) : undefined}
-                className="sx-in-fade" style={{ animationDelay: `${delay}ms`, cursor: "pointer", outline: "none", opacity: flashed.size && b.id && !flashed.has(b.id) ? 0.35 : 1 }}
+                className="sx-in-fade" style={{ animationDelay: `${delay}ms`, cursor: "pointer", outline: "none", opacity: boxOpacity, transition: "opacity 140ms ease" }}
+                onPointerEnter={() => { if (b.kind === "node" && b.id) setHoverNode(b.id); }}
+                onPointerLeave={() => { if (b.kind === "node" && b.id) setHoverNode((cur) => (cur === b.id ? null : cur)); }}
                 onClick={(e) => { e.stopPropagation(); activate(b); }}
                 onDoubleClick={(e) => { e.stopPropagation(); if (n && b.kind === "node") p.onDoubleTap?.(n); }}
                 onKeyDown={(e) => onKey(e, b)}>
@@ -275,14 +322,17 @@ export function SchematicMap(p: SchematicMapProps) {
       </svg>
 
       {hover && <WireLabel hover={hover} nodes={p.nodes} onClose={() => setHover(null)} />}
-      {capped && <p className="absolute left-3 top-3 border border-[var(--sx-ink)] bg-[var(--sx-surface)] px-2.5 py-1.5 text-[12px]" role="status">{capped}</p>}
+      {capped && <p className="absolute left-1/2 top-3 z-10 -translate-x-1/2 border border-[var(--sx-ink)] bg-[var(--sx-surface)] px-3 py-1.5 text-[12px]" role="status">{capped}</p>}
       {d.skipped > 0 && (
-        <p className="pointer-events-auto absolute bottom-3 left-3 z-10 border border-[var(--sx-hairline)] bg-[var(--sx-surface)] px-2 py-1 text-[11px] text-[var(--sx-ink-muted)]"
-          title={`${d.skipped} longer link${d.skipped === 1 ? "" : "s"} (across more than one column) ${d.skipped === 1 ? "is" : "are"} left off the drawing. The Table and Lineage lenses list every one.`}>
-          <span className="sx-mono font-semibold text-[var(--sx-ink)]">{d.skipped}</span> longer link{d.skipped === 1 ? "" : "s"} not drawn · see Table or Lineage
-        </p>
+        <button
+          type="button"
+          onClick={() => useLens.getState().setLens("lineage")}
+          className="pointer-events-auto absolute bottom-3 left-3 z-10 inline-flex items-center gap-1.5 rounded-md border border-[var(--sx-hairline)] bg-[var(--sx-surface)] px-2.5 py-1 text-[11.5px] text-[var(--sx-ink-muted)] shadow-sm transition-colors hover:border-[var(--sx-ink-muted)] hover:text-[var(--sx-ink)]"
+          title={`${d.skipped} longer link${d.skipped === 1 ? "" : "s"} (across more than one column) ${d.skipped === 1 ? "is" : "are"} hidden from this drawing. Click to inspect in Data Flow.`}>
+          <span><span className="sx-mono font-semibold text-[var(--sx-ink)]">{d.skipped}</span> longer link{d.skipped === 1 ? "" : "s"} hidden</span>
+          <span className="text-[var(--sx-brand-text)]">· Open in Data Flow →</span>
+        </button>
       )}
-      <TitleBlock drawing={p.drawing} subject={p.nodes[p.startId]?.name ?? ""} source={p.source} scope={p.scope} />
       <div className="absolute right-3 top-3 flex flex-col border border-[var(--sx-ink)] bg-[var(--sx-surface)]">
         <button type="button" className="sx-icon-btn" aria-label="Zoom in" title="Zoom in" onClick={() => zoom(1.25)}><Plus className="h-4 w-4" /></button>
         <button type="button" className="sx-icon-btn" aria-label="Zoom out" title="Zoom out" onClick={() => zoom(0.8)}><Minus className="h-4 w-4" /></button>
@@ -310,26 +360,6 @@ function WireLabel({ hover, nodes, onClose }: { hover: { w: Wire; x: number; y: 
       <p className="sx-mono text-[11px] text-[var(--sx-ink-muted)]">{e.confidence} · {e.evidence || "no source line"}{more > 0 ? ` · +${more} more` : ""}</p>
       {reason && <p className="mt-0.5 text-[11px]">{reason}</p>}
       {hover.pinned && <button type="button" className="sx-link mt-1" onClick={onClose}>Close</button>}
-    </div>
-  );
-}
-
-/** Bottom-right title block: what this drawing is, of what, from where, how far. */
-function TitleBlock({ drawing, subject, source, scope }: { drawing: string; subject: string; source: string; scope: string }) {
-  const show = useUiLayout((s) => s.titleBlock);
-  if (!show) return null;
-  const cell = (k: string, v: string, cls: string) => (
-    <div className={`px-2 py-1 ${cls}`}>
-      <div className="sx-mono text-[7.5px] font-semibold tracking-[0.15em] text-[var(--sx-ink-muted)]">{k}</div>
-      <div className="sx-mono truncate text-[10.5px] font-semibold">{v}</div>
-    </div>
-  );
-  return (
-    <div className="pointer-events-none absolute bottom-3 right-3 grid w-[300px] [@media(max-height:780px)]:hidden grid-cols-2 border border-[var(--sx-ink)] bg-[var(--sx-surface)]" aria-label="Title block">
-      {cell("DRAWING", drawing, "border-b border-r border-[var(--sx-ink)]")}
-      {cell("SUBJECT", subject, "border-b border-[var(--sx-ink)]")}
-      {cell("SOURCE", source, "border-r border-[var(--sx-ink)]")}
-      {cell("SCOPE", scope, "")}
     </div>
   );
 }

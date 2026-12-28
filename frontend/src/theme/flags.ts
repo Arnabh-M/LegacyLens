@@ -7,5 +7,5 @@
 
 export const UI_SCHEMATIC: boolean = import.meta.env.VITE_UI_SCHEMATIC !== "false";
 
-/** First-visit theme of the schematic workspace when the OS states no preference. */
-export const SX_DEFAULT_THEME: "light" | "dark" = "light";
+/** First-visit theme of the schematic workspace when no user pick is saved. */
+export const SX_DEFAULT_THEME: "light" | "dark" = "dark";

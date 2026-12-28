@@ -18,7 +18,19 @@ interface Pick { job: string; failed: string; step: string | null }
 export function RecoveryGuide({ id, label }: { id: string; label: string }) {
   const [open, setOpen] = useState(false);
   const [pick, setPick] = useState<Pick | null>(null);
+  const jobsQ = useQuery({
+    queryKey: ["recovery-jobs", id],
+    queryFn: () => api.recoveryJobs(id),
+    enabled: label === "Program",
+  });
   if (label !== "Job" && label !== "Program") return null;
+  if (label === "Program" && jobsQ.isSuccess && !jobsQ.data?.length) {
+    return (
+      <p className="text-[12px] text-muted">
+        Online program — no batch job runs this program, so batch crash recovery does not apply.
+      </p>
+    );
+  }
   if (!open)
     return (
       <div>
@@ -29,7 +41,7 @@ export function RecoveryGuide({ id, label }: { id: string; label: string }) {
       </div>
     );
   return (
-    <section data-testid="recovery" className="rounded-[10px] border border-line bg-raised p-3">
+    <section data-testid="recovery" className="rounded-lg border border-line bg-raised p-3">
       <div className="mb-2 flex items-center gap-2">
         <LifeBuoy className="h-4 w-4" />
         <h3 className="flex-1 text-[14px] font-semibold">Crash recovery guide</h3>
@@ -70,7 +82,7 @@ function ProgramJobPicker({ program, onPick }: { program: string; onPick: (p: Pi
   if (q.isLoading) return <Loading />;
   if (q.isError) return <p className="text-danger text-[13px]">{errorText(q.error)}</p>;
   if (!q.data?.length)
-    return <p className="text-[13px] text-muted">No batch job runs this program, so there is no job to recover. The guide covers batch steps.</p>;
+    return <p className="text-[12px] text-muted">Online program — no batch job runs this program.</p>;
   return (
     <div>
       <p className="mb-2 text-[13px] text-muted">It failed while running in which job?</p>

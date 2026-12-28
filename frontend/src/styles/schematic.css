@@ -1,6 +1,5 @@
-/* "Schematic" workspace look (docs/GRAPH_UI_PROMPT.md). Every rule is scoped under .sx, the root of the
-   schematic workspace, so the landing page, the connect screen and the classic UI are never affected.
-   Colours only through variables (sxVars in src/theme/schematic.ts): no raw values here. */
+/* Calm, modern Linear/Vercel workspace look scoped under .sx.
+   Colours flow exclusively through variables (sxVars in src/theme/schematic.ts). */
 
 .sx {
   font-family: var(--sx-sans);
@@ -8,181 +7,257 @@
   background: var(--sx-paper);
   font-size: 13px;
   -webkit-font-smoothing: antialiased;
+  --sx-line-subtle: color-mix(in srgb, var(--sx-ink) 9%, transparent);
 }
 
-/* Fonts: Plex everywhere inside the workspace (Tailwind inlines the classic font names). */
+/* Fonts: Plex inside the workspace. */
 .sx .font-mono, .sx code, .sx kbd, .sx pre, .sx .sx-mono { font-family: var(--sx-mono) !important; }
 .sx .font-sans { font-family: var(--sx-sans) !important; }
 
-/* Drawing, not dashboard: square corners, no shadows, no blur, no gradients. */
-.sx [class*="rounded"], .sx .ll-input, .sx .ll-panel, .sx button, .sx input, .sx select, .sx kbd { border-radius: 0 !important; }
-.sx [class*="shadow"] { box-shadow: none !important; }
-.sx [class*="backdrop-blur"] { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
+/* Elevated cards & panels: soft 8px radii, whisper-subtle borders, calm depth. */
 .sx .ll-panel {
   background: var(--sx-surface);
-  border: 1px solid var(--sx-hairline);
-  box-shadow: none;
-  backdrop-filter: none;
-  -webkit-backdrop-filter: none;
+  border: 1px solid var(--sx-line-subtle);
+  border-radius: 8px;
+  box-shadow: 0 12px 32px rgb(0 0 0 / 0.28);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
 }
 .sx .ll-backdrop, .sx .sx-paper {
-  background:
-    linear-gradient(var(--sx-grid) 1px, transparent 1px) 0 0 / 20px 20px,
-    linear-gradient(90deg, var(--sx-grid) 1px, transparent 1px) 0 0 / 20px 20px,
-    var(--sx-paper);
+  background-color: var(--sx-paper);
+  background-image: radial-gradient(var(--sx-grid) 1px, transparent 1px);
+  background-size: 20px 20px;
 }
 .sx .ll-gradient-text { background: none; color: var(--sx-ink); }
-.sx .ll-skeleton { background: var(--sx-surface-alt); animation: none; }
-.sx .ll-input { background: var(--sx-surface); border: 1.5px solid var(--sx-ink); }
+.sx .ll-skeleton { background: var(--sx-surface-alt); border-radius: 6px; }
+.sx .ll-input { background: var(--sx-surface-alt); border: 1px solid var(--sx-hairline); border-radius: 6px; }
 
-/* Section labels: small mono caps, like the title block of a drawing. */
+/* Section labels: crisp mono caps, >= 11px for projector legibility. */
 .sx .ll-section, .sx .sx-label {
   font-family: var(--sx-mono);
-  font-size: 10px;
-  font-weight: 500;
-  letter-spacing: 0.14em;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--sx-ink-muted);
 }
 
-/* Colour = direction only: the classic per-type colours (inline style) become ink. */
-.sx [style^="color"] { color: var(--sx-ink) !important; }
-.sx .hover\:brightness-110:hover { filter: none; background: var(--sx-ink-muted); }
+/* Focus: 2 px brand ring, 2 px offset. */
+.sx :focus-visible { outline: 2px solid var(--sx-brand) !important; outline-offset: 2px; transition: none !important; }
 
-/* Focus: 2 px ink ring, 2 px offset, instant. */
-.sx :focus-visible { outline: 2px solid var(--sx-ink) !important; outline-offset: 2px; transition: none !important; }
-
-/* Hover colour changes are quick and quiet. */
-.sx button, .sx a { transition: color 100ms, background-color 100ms, border-color 100ms; }
+/* Hover colour changes are quick and calm. */
+.sx button, .sx a { transition: color 120ms, background-color 120ms, border-color 120ms, opacity 120ms; }
 
 /* ---- Chrome pieces -------------------------------------------------------------------------- */
 .sx-tag {
   display: inline-block;
   font-family: var(--sx-mono);
-  font-size: 8.5px;
+  font-size: 11px;
   font-weight: 600;
-  letter-spacing: 0.04em;
-  padding: 3px 5px;
-  line-height: 1;
-  background: var(--sx-ink);
-  color: var(--sx-on-fill);
+  letter-spacing: 0.03em;
+  padding: 2px 6px;
+  line-height: 1.1;
+  border-radius: 4px;
+  background: var(--sx-surface-alt);
+  border: 1px solid var(--sx-hairline);
+  color: var(--sx-ink);
 }
-.sx-tag[data-dir="up"] { background: var(--sx-upstream); }
-.sx-tag[data-dir="down"] { background: var(--sx-downstream); }
+.sx-tag[data-dir="up"] { background: color-mix(in srgb, var(--sx-upstream) 16%, transparent); border-color: color-mix(in srgb, var(--sx-upstream) 40%, transparent); color: var(--sx-upstream); }
+.sx-tag[data-dir="down"] { background: color-mix(in srgb, var(--sx-downstream) 16%, transparent); border-color: color-mix(in srgb, var(--sx-downstream) 40%, transparent); color: var(--sx-downstream); }
 
-.sx-seg { display: inline-flex; border: 1.5px solid var(--sx-ink); }
+.sx-seg { display: inline-flex; border: 1px solid var(--sx-hairline); border-radius: 6px; background: var(--sx-surface-alt); padding: 2px; gap: 2px; }
 .sx-seg > button {
-  padding: 5px 12px;
+  padding: 4px 10px;
+  border-radius: 4px;
   font-size: 12px;
   font-weight: 500;
   background: transparent;
-  color: var(--sx-ink);
+  color: var(--sx-ink-muted);
 }
-.sx-seg > button + button { border-left: 1px solid var(--sx-ink); }
-.sx-seg > button[aria-pressed="true"], .sx-seg > button[aria-checked="true"] { background: var(--sx-ink); color: var(--sx-on-fill); }
+.sx-seg > button:hover { color: var(--sx-ink); }
+.sx-seg > button[aria-pressed="true"], .sx-seg > button[aria-checked="true"] { background: var(--sx-surface); color: var(--sx-ink); box-shadow: 0 1px 2px rgb(0 0 0 / 0.16); }
 
 .sx-btn {
   display: inline-flex; align-items: center; gap: 6px;
-  height: 30px; padding: 0 12px;
-  font-size: 12px; font-weight: 600;
-  border: 1.5px solid var(--sx-ink);
+  height: 30px; padding: 0 11px;
+  border-radius: 6px;
+  font-size: 12px; font-weight: 500;
+  border: 1px solid var(--sx-hairline);
   background: transparent; color: var(--sx-ink);
 }
-.sx-btn:hover { background: var(--sx-surface-alt); }
-.sx-btn[data-tone="solid"] { background: var(--sx-ink); color: var(--sx-on-fill); }
-.sx-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.sx-btn:hover { background: var(--sx-surface-alt); border-color: var(--sx-ink-muted); }
+.sx-btn[data-tone="solid"] { background: var(--sx-brand); border-color: var(--sx-brand); color: var(--sx-on-brand); font-weight: 600; }
+.sx-btn[data-tone="solid"]:hover { opacity: 0.92; }
+.sx-btn:disabled { opacity: 0.45; cursor: not-allowed; }
 .sx-icon-btn {
   display: inline-flex; align-items: center; justify-content: center;
-  width: 28px; height: 28px; color: var(--sx-ink-muted); background: transparent;
+  width: 28px; height: 28px; border-radius: 6px; color: var(--sx-ink-muted); background: transparent;
 }
 .sx-icon-btn:hover { color: var(--sx-ink); background: var(--sx-surface-alt); }
 .sx-link { font-size: 12px; text-decoration: underline; text-underline-offset: 3px; color: var(--sx-ink); white-space: nowrap; }
 
 .sx-menu {
-  position: absolute; z-index: 60; min-width: 220px; padding: 4px;
-  background: var(--sx-surface); border: 1.5px solid var(--sx-ink);
-  animation: sx-pop 120ms ease-out;
+  position: absolute; z-index: 60; min-width: 220px; padding: 5px;
+  border-radius: 8px;
+  background: var(--sx-surface); border: 1px solid var(--sx-hairline);
+  box-shadow: 0 14px 36px rgb(0 0 0 / 0.32);
+  animation: sx-pop-in 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 .sx-menu [role^="menuitem"] {
   display: flex; width: 100%; align-items: center; gap: 8px;
-  padding: 6px 8px; font-size: 12.5px; text-align: left; color: var(--sx-ink); background: transparent;
+  padding: 6px 8px; border-radius: 6px; font-size: 12.5px; text-align: left; color: var(--sx-ink); background: transparent;
 }
 .sx-menu [role^="menuitem"]:hover, .sx-menu [role^="menuitem"]:focus-visible { background: var(--sx-surface-alt); }
 
-/* Splitters: a 1 px hairline with a wider hit area; darker on hover, ink while dragging. */
-.sx-sep { position: relative; background: var(--sx-hairline); outline: none; }
+/* Splitters: subtle hairline at rest with a wide hit target; accents smoothly on hover and drag. */
+.sx-sep { position: relative; background: var(--sx-line-subtle); outline: none; transition: background-color 150ms ease, box-shadow 150ms ease; }
+.sx-sep::after { content: ""; position: absolute; inset: -3px; z-index: 5; }
 .sx-sep[aria-orientation="vertical"] { width: 1px; }
 .sx-sep[aria-orientation="horizontal"] { height: 1px; }
-.sx-sep:hover { background: var(--sx-ink-muted); }
-.sx-sep[data-separator="active"], .sx-sep:focus-visible { background: var(--sx-ink); }
-.sx-sep:focus-visible { outline: 2px solid var(--sx-ink) !important; outline-offset: 0; }
+.sx-sep:hover { background: var(--sx-brand); box-shadow: 0 0 0 1px color-mix(in srgb, var(--sx-brand) 45%, transparent); }
+.sx-sep[data-separator="active"], .sx-sep:focus-visible { background: var(--sx-brand); box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--sx-brand) 65%, transparent); }
+.sx-sep:focus-visible { outline: 2px solid var(--sx-brand) !important; outline-offset: 0; }
 
-/* Collapsed panel strip: always shows the panel's name, so it is never lost. */
-.sx-strip {
-  display: flex; align-items: center; justify-content: center; gap: 8px;
-  width: 100%; height: 100%; color: var(--sx-ink-muted); background: var(--sx-surface);
-  font-family: var(--sx-mono); font-size: 10px; letter-spacing: 0.14em; text-transform: uppercase;
-}
-.sx-strip:hover { color: var(--sx-ink); background: var(--sx-surface-alt); }
-.sx-strip[data-axis="x"] { flex-direction: column; writing-mode: vertical-rl; }
-
-/* ---- Motion: opacity and transform only, 120–200 ms, never during a drag ---------------------- */
-@keyframes sx-fade { from { opacity: 0; } }
-@keyframes sx-slide { from { opacity: 0; transform: translateX(8px); } }
-@keyframes sx-rise { from { opacity: 0; transform: translateY(8px); } }
-@keyframes sx-pop { from { opacity: 0; transform: scale(0.96); } }
+/* ---- Motion: GPU-only opacity & transform, never during a drag ------------------------------- */
+@keyframes sx-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes sx-slide { from { opacity: 0; transform: translateX(8px); } to { opacity: 1; transform: translateX(0); } }
+@keyframes sx-slide-right { from { opacity: 0; transform: translateX(-10px); } to { opacity: 1; transform: translateX(0); } }
+@keyframes sx-slide-left { from { opacity: 0; transform: translateX(10px); } to { opacity: 1; transform: translateX(0); } }
+@keyframes sx-slide-up { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes sx-rise { from { opacity: 0; transform: translateY(10px) scale(0.98); } to { opacity: 1; transform: translateY(0) scale(1); } }
+@keyframes sx-pop { from { opacity: 0; transform: scale(0.96); } to { opacity: 1; transform: scale(1); } }
+@keyframes sx-pop-in { from { opacity: 0; transform: translateY(6px) scale(0.97); } to { opacity: 1; transform: translateY(0) scale(1); } }
+@keyframes sx-tab-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
 @keyframes sx-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
-.sx-in-fade { animation: sx-fade 160ms ease-out both; }
+.sx-in-fade, .sx-fade-in { animation: sx-fade 150ms ease-out both; }
 .sx-in-slide { animation: sx-slide 160ms ease-out both; }
-.sx-in-rise { animation: sx-rise 160ms ease-out both; }
-.sx-tour-chip { animation: sx-fade 200ms ease-out 300ms both; }
-.sx .ll-enter { animation: sx-fade 120ms ease-out; }
+.sx-slide-right { animation: sx-slide-right 200ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+.sx-slide-left { animation: sx-slide-left 200ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+.sx-slide-up { animation: sx-slide-up 200ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+.sx-in-rise { animation: sx-rise 260ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+.sx-pop-in { animation: sx-pop-in 180ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+.sx-tab-in { animation: sx-tab-in 150ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+.sx .ll-enter { animation: sx-fade 150ms ease-out; }
 .sx-draw { stroke-dasharray: 1; stroke-dashoffset: 0; animation: sx-draw 150ms ease-out both; }
-/* Button-triggered collapse/expand animates once; a drag (data-resizing) never animates. */
-.sx-anim [data-group]:not([data-resizing]) > [data-panel] { transition: flex-grow 160ms ease-out; }
+/* Button-triggered collapse/expand glides with a crisp spring-out curve; dragging never animates. */
+.sx-anim [data-group]:not([data-resizing]) > [data-panel] { transition: flex-grow 220ms cubic-bezier(0.22, 1, 0.36, 1); }
+
+/* Tactile springy hover hop/nudge & peek-on-hover drawer lips on all 3 edge tabs. */
+.sx-edge-tab {
+  transition:
+    padding 220ms cubic-bezier(0.34, 1.56, 0.64, 1),
+    transform 220ms cubic-bezier(0.34, 1.56, 0.64, 1),
+    color 150ms ease,
+    background-color 150ms ease,
+    border-color 150ms ease,
+    box-shadow 200ms ease;
+}
+.sx-edge-tab svg { transition: transform 220ms cubic-bezier(0.34, 1.56, 0.64, 1); }
+.sx-edge-label {
+  display: inline-block;
+  overflow: hidden;
+  white-space: nowrap;
+  max-width: 0;
+  opacity: 0;
+  transition:
+    max-width 220ms cubic-bezier(0.34, 1.56, 0.64, 1),
+    opacity 160ms ease,
+    margin 220ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+/* Collapsed drawer peek-on-hover / focus: cracks open smoothly with spring curve + label. */
+.sx-edge-tab[data-open="false"]:is(:hover, :focus-visible) {
+  background: var(--sx-surface-alt);
+  border-color: var(--sx-brand);
+  color: var(--sx-ink);
+  box-shadow: 0 10px 28px rgb(0 0 0 / 0.36);
+}
+.sx-edge-tab[data-open="false"]:is(:hover, :focus-visible) .sx-edge-label {
+  max-width: 140px;
+  opacity: 1;
+}
+.sx-edge-tab[data-side="left"][data-open="false"]:is(:hover, :focus-visible) {
+  padding-left: 12px;
+  padding-right: 12px;
+}
+.sx-edge-tab[data-side="left"][data-open="false"]:is(:hover, :focus-visible) .sx-edge-label { margin-left: 6px; }
+.sx-edge-tab[data-side="left"][data-open="false"]:is(:hover, :focus-visible) svg { transform: translateX(2px) scale(1.08); }
+
+.sx-edge-tab[data-side="right"][data-open="false"]:is(:hover, :focus-visible) {
+  padding-left: 12px;
+  padding-right: 12px;
+}
+.sx-edge-tab[data-side="right"][data-open="false"]:is(:hover, :focus-visible) .sx-edge-label { margin-right: 6px; }
+.sx-edge-tab[data-side="right"][data-open="false"]:is(:hover, :focus-visible) svg { transform: translateX(-2px) scale(1.08); }
+
+.sx-edge-tab[data-side="bottom"][data-open="false"]:is(:hover, :focus-visible) {
+  padding-left: 14px;
+  padding-right: 14px;
+  transform: translateY(-4px);
+}
+.sx-edge-tab[data-side="bottom"][data-open="false"]:is(:hover, :focus-visible) .sx-edge-label { margin-left: 6px; }
+.sx-edge-tab[data-side="bottom"][data-open="false"]:is(:hover, :focus-visible) svg { transform: translateY(-1px) scale(1.08); }
+
+/* Expanded state: compact chevron-only nudge toward closing. */
+.sx-edge-tab[data-side="left"][data-open="true"]:hover svg { transform: translateX(-2px) scale(1.1); }
+.sx-edge-tab[data-side="right"][data-open="true"]:hover svg { transform: translateX(2px) scale(1.1); }
+.sx-edge-tab[data-side="bottom"][data-open="true"]:hover svg { transform: translateY(2px) scale(1.1); }
+.sx-edge-tab:active svg { transform: scale(0.9); }
 
 @media (prefers-reduced-motion: reduce) {
-  .sx *, .sx *::before, .sx *::after { animation-duration: 0ms !important; animation-delay: 0ms !important; transition-duration: 0ms !important; }
+  .sx *, .sx *::before, .sx *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    animation-delay: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+  .sx-edge-tab:is(:hover, :focus-visible),
+  .sx-edge-tab:is(:hover, :focus-visible) svg,
+  .sx-edge-tab:active svg {
+    transform: none !important;
+  }
 }
 
-/* The answer drawer (classic component) fills its resizable panel instead of floating. */
-.sx-drawer-host > section { position: absolute !important; inset: 0 !important; height: auto !important; border: 0 !important; }
-/* SVG drawing: focus shows as an ink frame around the box (a <g> has no outline box). */
+/* The answer drawer fills its resizable panel instead of floating. */
+.sx-drawer-host > section { position: absolute !important; inset: 0 !important; height: auto !important; border: 0 !important; border-radius: 0 !important; }
+.sx-drawer-host > section > div { animation: sx-slide-up 200ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+/* SVG drawing: focus shows as a crisp brand frame around the node. */
 .sx g[data-sx-key]:focus-visible { outline: none !important; }
-.sx g[data-sx-key]:focus-visible .sx-focus { stroke: var(--sx-ink); stroke-width: 2; }
+.sx g[data-sx-key]:focus-visible .sx-focus { stroke: var(--sx-brand); stroke-width: 2; }
 
-/* Top bar inputs: square, ink-ruled, like the reference ask bar. */
-/* Only the input row (first child): the suggestions panel under it is a sibling and keeps its height. */
-.sx header [data-tour="ask"] > div:first-child, .sx header .relative > div.flex.h-\[38px\] { height: 36px; border: 1.5px solid var(--sx-ink); background: var(--sx-surface); box-shadow: none !important; }
-.sx header [data-tour="ask"] > div:first-child:focus-within, .sx header .relative > div.flex.h-\[38px\]:focus-within { border-color: var(--sx-brand); }
-/* Dropdowns under the top bar and the question strip: solid, ruled, above every panel. */
-.sx header .ll-panel, .sx [data-tour="card"] .ll-panel { border: 1.5px solid var(--sx-ink); background: var(--sx-surface); z-index: 60; }
-.sx header input { font-family: var(--sx-mono); font-size: 13px; }
+/* Unified top-bar command zone & Spotlight overlays. */
+.sx header [data-ask-trigger] { height: 34px; border: 1px solid var(--sx-hairline); border-radius: 6px; background: var(--sx-surface-alt); box-shadow: none !important; }
+.sx header [data-ask-trigger]:focus-within { border-color: var(--sx-brand); }
+.sx [data-ask-backdrop], .sx [data-modal-backdrop] {
+  backdrop-filter: blur(2px) !important;
+  -webkit-backdrop-filter: blur(2px) !important;
+  animation: sx-fade 150ms ease-out both;
+}
+.sx [data-ask-popover] {
+  border: 1px solid var(--sx-brand); border-radius: 8px; background: var(--sx-surface);
+  box-shadow: 0 20px 50px rgb(0 0 0 / 0.42) !important; z-index: 60;
+  animation: sx-pop-in 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.sx [data-modal-dialog] {
+  border: 1px solid var(--sx-hairline); border-radius: 8px; background: var(--sx-surface);
+  box-shadow: 0 24px 60px rgb(0 0 0 / 0.42) !important;
+  animation: sx-pop-in 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.sx header .ll-panel, .sx [data-tour="card"] .ll-panel { border: 1px solid var(--sx-hairline); border-radius: 8px; background: var(--sx-surface); z-index: 60; }
+.sx header input, .sx [data-ask-popover] textarea { font-family: var(--sx-sans); font-size: 13px; }
 
-/* Thin, calm scrollbars inside the workspace (drawer columns, side panels). */
+/* Thin, calm scrollbars inside the workspace. */
 .sx * { scrollbar-width: thin; scrollbar-color: var(--sx-hairline) transparent; }
 
-/* ---- LegacyLens orange: an accent, never a fill for whole areas ------------------------------- */
+/* ---- LegacyLens orange: disciplined accent only --------------------------------------------- */
 .sx-brand { color: var(--sx-brand-text); }
-/* Top bar: an orange rule under it, the Ask sparkle, the current role. */
-.sx header [data-tour="ask"] svg:first-child { color: var(--sx-brand-text); }
-.sx-seg[data-brand] > button[aria-checked="true"], .sx-seg[data-brand] > button[aria-pressed="true"] { background: var(--sx-brand); color: var(--sx-on-brand); }
-/* Question strip: an orange edge, label and links; the Run button turns orange on hover. */
 .sx [data-tour="card"] { box-shadow: inset 3px 0 0 var(--sx-brand) !important; }
 .sx [data-tour="card"] .sx-label:first-child { color: var(--sx-brand-text); }
 .sx [data-tour="card"] .sx-link { text-decoration-color: var(--sx-brand); }
-.sx [data-tour="card"] .sx-btn:not(:disabled):hover { border-color: var(--sx-brand); }
-.sx [data-tour="card"] [aria-haspopup="dialog"] svg:first-child { color: var(--sx-brand-text) !important; }
-.sx [data-tour="card"] [aria-haspopup="dialog"]:hover, .sx [data-tour="card"] [aria-haspopup="dialog"][aria-expanded="true"] { border-color: var(--sx-brand); }
-/* Cards lens: an orange top rule on each card, orange on hover and on the current card, orange
-   group headings and type icons. */
-.sx #lens-cards article { border-top: 3px solid var(--sx-brand); background: var(--sx-surface); }
+.sx #lens-cards article { border-top: 2px solid var(--sx-hairline); background: var(--sx-surface); border-radius: 8px; }
 .sx #lens-cards article:hover, .sx #lens-cards article[aria-current="true"] { border-color: var(--sx-brand); }
-.sx #lens-cards .ll-section { color: var(--sx-brand-text); }
-.sx #lens-cards article header > span:first-child { color: var(--sx-brand-text) !important; border-color: var(--sx-brand); }
 .sx #lens-cards select:focus, .sx #lens-cards input:focus { border-color: var(--sx-brand); }
-/* Inputs in the top bar: the box's orange border is the focus signal, no second ring inside it. */
-.sx header input:focus-visible, .sx header textarea:focus-visible { outline: none !important; }
+.sx header input:focus-visible, .sx header textarea:focus-visible, .sx [data-ask-popover] textarea:focus-visible { outline: none !important; }
 
 /* Data Flow Explorer (components/dataflow): wires show keyboard focus as a heavier line and an ink
    label frame (an SVG <g> has no useful outline box); its inputs use the box border as focus. */

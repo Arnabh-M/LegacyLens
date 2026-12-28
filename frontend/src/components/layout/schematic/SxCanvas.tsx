@@ -1,60 +1,119 @@
-import { X } from "lucide-react";
-import { useMemo } from "react";
+import { ChevronDown, GitPullRequest, Loader2, PanelRightOpen, SlidersHorizontal, Sparkles, Waypoints, X } from "lucide-react";
+import { useMemo, useState } from "react";
 
 import { useAsk } from "../../../store/ask";
 import { useGraph } from "../../../store/graph";
 import { isFieldMode, useImpact } from "../../../store/impact";
-import { LENS_IDS, useLens, type LensId } from "../../../store/lens";
+import { useLens, type LensId } from "../../../store/lens";
 import { useSession } from "../../../store/session";
-import { useTour } from "../../../store/tour";
 import { useUiLayout } from "../../../store/uiLayout";
-import { LABELS, displayName } from "../../../theme/labels";
+import { displayName } from "../../../theme/labels";
+import { isCardDemoGraph } from "../../ask/askExamples";
 import { NODE_CAP, ancestors } from "../../graph/model";
-import { TAG } from "../../graph/schematic/nodes";
 import { SchematicMap } from "../../graph/schematic/SchematicMap";
 import { startImpact } from "../../impact/start";
+import { resolveSampleFieldId } from "../../lenses/sampleField";
+import { usePrDialog } from "../../pr/pr";
 import { HOME } from "../../role/home";
-import { DatasetBadge } from "../../ui/DatasetBadge";
 import { DataFlowTab } from "../../dataflow/DataFlowTab";
 import { useDataFlow } from "../../dataflow/store";
 import { useMenu } from "./SxTopBar";
 
-const LENS_LABEL: Record<LensId, string> = { graph: "Graph", table: "Table", matrix: "Matrix", lineage: "Lineage", cards: "Cards" };
+const PRIMARY_TABS: { id: LensId; label: string; key: string }[] = [
+  { id: "graph", label: "Architecture", key: "1" },
+  { id: "lineage", label: "Data Flow", key: "4" },
+  { id: "table", label: "List", key: "2" },
+];
 
-/** Lens tabs (underline, keys 1–5) and the breadcrumb trail, in one 44 px bar above the canvas. */
+const MORE_TABS: { id: LensId; label: string; short: string; key: string }[] = [
+  { id: "matrix", label: "Dependency Matrix", short: "Matrix", key: "3" },
+  { id: "cards", label: "Knowledge Cards", short: "Cards", key: "5" },
+];
+
+/** Plain-English 3-tab switcher (Architecture · Data Flow · List + More ▾) and clean breadcrumbs. */
 export function SxLensBar() {
   const lens = useLens((s) => s.lens);
   const setLens = useLens((s) => s.setLens);
   const role = useSession((s) => s.role) ?? "architect";
   const suggested = HOME[role].lens === "graph" ? HOME[role].suggested : null;
   const flowOpen = useDataFlow((s) => s.open);
+  const { open, setOpen, ref } = useMenu();
+  const activeMore = !flowOpen ? MORE_TABS.find((t) => t.id === lens) : undefined;
+
   return (
-    <div className="flex h-11 shrink-0 items-end justify-between gap-4 border-b border-[var(--sx-hairline)] bg-[var(--sx-surface)] px-5" data-tour="lenses">
-      <div role="tablist" aria-label="Lenses" className="flex gap-5">
-        {LENS_IDS.map((id, i) => {
+    <div className="flex h-11 shrink-0 items-end justify-between gap-4 border-b border-[var(--sx-line-subtle)] bg-[var(--sx-surface)] px-5" data-tour="lenses">
+      <div role="tablist" aria-label="Views" className="flex items-end gap-1">
+        {PRIMARY_TABS.map(({ id, label, key }) => {
           const on = id === lens && !flowOpen;
           return (
-            <button key={id} type="button" role="tab" aria-selected={on} aria-controls={on && id !== "graph" ? `lens-${id}` : undefined}
-              title={`${LENS_LABEL[id]} (${i + 1})${id === suggested ? " · suggested for your role" : ""}`} onClick={() => setLens(id)}
-              className={`border-b-[3px] pb-2.5 text-[13px] ${on ? "border-[var(--sx-brand)] font-semibold text-[var(--sx-ink)]" : "border-transparent text-[var(--sx-ink-muted)] hover:text-[var(--sx-ink)]"}`}>
-              {LENS_LABEL[id]}{id === suggested && !on ? <span className="sx-mono ml-1 text-[10px]" aria-label="suggested for your role">·</span> : null}
+            <button
+              key={id}
+              type="button"
+              role="tab"
+              aria-selected={on}
+              aria-controls={on && id !== "graph" ? `lens-${id}` : undefined}
+              title={`${label} (${key})${id === suggested ? " · suggested for your role" : ""}`}
+              onClick={() => setLens(id)}
+              className={`border-b-2 px-3 pb-2.5 pt-2 text-[13px] transition-colors ${
+                on
+                  ? "border-[var(--sx-brand)] font-semibold text-[var(--sx-ink)]"
+                  : "border-transparent font-medium text-[var(--sx-ink-muted)] hover:text-[var(--sx-ink)]"
+              }`}
+            >
+              {label}
+              {id === suggested && !on ? <span className="sx-mono ml-1 text-[11px]" aria-label="suggested for your role">·</span> : null}
             </button>
           );
         })}
         <DataFlowTab />
+
+        <div ref={ref} className="relative">
+          <button
+            type="button"
+            aria-haspopup="menu"
+            aria-expanded={open}
+            onClick={() => setOpen(!open)}
+            className={`inline-flex items-center gap-1 border-b-2 px-3 pb-2.5 pt-2 text-[13px] transition-colors ${
+              activeMore
+                ? "border-[var(--sx-brand)] font-semibold text-[var(--sx-ink)]"
+                : "border-transparent font-medium text-[var(--sx-ink-muted)] hover:text-[var(--sx-ink)]"
+            }`}
+          >
+            <span>{activeMore ? activeMore.short : "More"}</span>
+            <ChevronDown className="h-3.5 w-3.5" aria-hidden />
+          </button>
+          {open && (
+            <div role="menu" aria-label="More views" className="sx-menu left-0 top-10 w-52">
+              {MORE_TABS.map((t) => {
+                const on = t.id === lens;
+                return (
+                  <button
+                    key={t.id}
+                    type="button"
+                    role="menuitemradio"
+                    aria-checked={on}
+                    onClick={() => { setLens(t.id); setOpen(false); }}
+                    className={on ? "bg-[var(--sx-surface-alt)] font-semibold" : undefined}
+                  >
+                    <span className="flex-1">{t.label}</span>
+                    <kbd className="sx-mono text-[11px] text-[var(--sx-ink-muted)]">{t.key}</kbd>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </div>
       </div>
       <Crumbs />
     </div>
   );
 }
 
-/** System › Accounts › ACCOUNTS-CORE › ACCTUPD, each step clickable, plus the 150-item budget. */
+/** Quiet breadcrumb trail with node budget moved into tooltip. */
 function Crumbs() {
   const view = useGraph((s) => s.view);
   const selected = useGraph((s) => s.selected);
   const role = useSession((s) => s.role) ?? "architect";
-  const dataset = useSession((s) => s.connection?.schema.dataset);
-  const datasetLabel = useSession((s) => s.connection?.schema.datasetLabel);
   const count = Object.keys(view.nodes).length;
   const trail = selected && view.nodes[selected] ? [...ancestors(view, selected).reverse(), selected] : [];
   const go = (id: string | null) => {
@@ -62,7 +121,11 @@ function Crumbs() {
     useGraph.getState().focusOn(id ? [id] : []);
   };
   return (
-    <nav aria-label="Breadcrumb" className="sx-mono flex min-w-0 items-center gap-1 pb-3 text-[11px] text-[var(--sx-ink-muted)]">
+    <nav
+      aria-label="Breadcrumb"
+      title={`${count} / ${NODE_CAP} nodes loaded on map`}
+      className="sx-mono flex min-w-0 items-center gap-1 pb-2.5 text-[11.5px] text-[var(--sx-ink-muted)]"
+    >
       <button type="button" className="hover:text-[var(--sx-ink)]" onClick={() => go(null)}>System</button>
       {trail.map((id, i) => {
         const n = view.nodes[id];
@@ -76,13 +139,77 @@ function Crumbs() {
           </span>
         );
       })}
-      <span className="ml-3 shrink-0 whitespace-nowrap" title="The map never shows more than 150 items, so it stays readable">{count} / {NODE_CAP} on map</span>
-      <DatasetBadge compact dataset={dataset} datasetLabel={datasetLabel} className="ml-2.5" />
     </nav>
   );
 }
 
-/** The impact result as a schematic drawing (replaces the band canvas when the flag is on). */
+/** First-time user Quick-Start bar: centered floating glassmorphic starters on idle Architecture view. */
+export function QuickStartBar({ onDismiss }: { onDismiss: () => void }) {
+  const nodes = useGraph((s) => s.view.nodes);
+  const setLens = useLens((s) => s.setLens);
+  const [tracing, setTracing] = useState(false);
+  const cardDemo = useMemo(() => isCardDemoGraph(nodes), [nodes]);
+  const sampleField = cardDemo ? "ACCT-ID" : "CUST-ACCT-NO";
+
+  const traceFlow = async () => {
+    setTracing(true);
+    try {
+      const id = await resolveSampleFieldId();
+      if (id) {
+        await startImpact(id);
+        setLens("lineage");
+      }
+    } finally {
+      setTracing(false);
+    }
+  };
+
+  return (
+    <div
+      className="sx-in-rise absolute bottom-4 left-1/2 z-20 flex max-w-[92vw] -translate-x-1/2 items-center gap-2 rounded-full border border-[var(--sx-hairline)] bg-[var(--sx-surface)]/90 px-3.5 py-1.5 shadow-xl backdrop-blur-md"
+      role="region"
+      aria-label="Quick start actions"
+    >
+      <span className="text-[11.5px] font-semibold text-[var(--sx-ink-muted)]">Try:</span>
+      <button
+        type="button"
+        disabled={tracing}
+        onClick={() => void traceFlow()}
+        className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-[var(--sx-hairline)] bg-[var(--sx-surface-alt)] px-3 py-1 text-[12px] font-medium text-[var(--sx-ink)] transition-transform duration-150 hover:-translate-y-0.5 hover:border-[var(--sx-brand)] active:translate-y-0 disabled:opacity-50"
+      >
+        {tracing ? <Loader2 className="h-3.5 w-3.5 animate-spin text-[var(--sx-brand-text)]" aria-hidden /> : <Waypoints className="h-3.5 w-3.5 text-[var(--sx-brand-text)]" aria-hidden />}
+        <span>Trace <span className="sx-mono">{sampleField}</span> data flow</span>
+      </button>
+      <button
+        type="button"
+        onClick={() => void useAsk.getState().ask("Show the riskiest programs.")}
+        className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-[var(--sx-hairline)] bg-[var(--sx-surface-alt)] px-3 py-1 text-[12px] font-medium text-[var(--sx-ink)] transition-transform duration-150 hover:-translate-y-0.5 hover:border-[var(--sx-brand)] active:translate-y-0"
+      >
+        <Sparkles className="h-3.5 w-3.5 text-[var(--sx-brand-text)]" aria-hidden />
+        <span>Find riskiest program</span>
+      </button>
+      <button
+        type="button"
+        onClick={() => usePrDialog.getState().setOpen(true)}
+        className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-[var(--sx-hairline)] bg-[var(--sx-surface-alt)] px-3 py-1 text-[12px] font-medium text-[var(--sx-ink)] transition-transform duration-150 hover:-translate-y-0.5 hover:border-[var(--sx-brand)] active:translate-y-0"
+      >
+        <GitPullRequest className="h-3.5 w-3.5 text-[var(--sx-ink-muted)]" aria-hidden />
+        <span>Run PR dry-run</span>
+      </button>
+      <button
+        type="button"
+        onClick={onDismiss}
+        aria-label="Dismiss quick start"
+        title="Dismiss"
+        className="ml-0.5 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[var(--sx-ink-muted)] hover:bg-[var(--sx-surface-alt)] hover:text-[var(--sx-ink)]"
+      >
+        <X className="h-3.5 w-3.5" aria-hidden />
+      </button>
+    </div>
+  );
+}
+
+/** The impact result as a calm schematic drawing. */
 export function SxImpactCanvas() {
   const nodes = useImpact((s) => s.nodes);
   const edges = useImpact((s) => s.edges);
@@ -114,7 +241,7 @@ export function SxImpactCanvas() {
   );
 }
 
-/** An answer as a schematic drawing: the subject in the middle, results in columns by distance. */
+/** An answer as a calm schematic drawing: the subject in the middle, results in columns by distance. */
 export function SxAnswerCanvas() {
   const map = useAsk((s) => s.map);
   const focus = useAsk((s) => s.focus);
@@ -137,45 +264,48 @@ export function SxAnswerCanvas() {
   );
 }
 
-/** "New here?" chip: replaces the permanent Start-here card. Dismissing it is remembered. */
-export function TourChip() {
-  const dismissed = useUiLayout((s) => s.tourChipDismissed);
-  const touring = useTour((s) => s.step !== null);
-  if (dismissed || touring) return null;
+/** With the rail collapsed on Graph views, one compact pill opens Filters & Legend. */
+export function FiltersPill({ onOpen }: { onOpen: () => void }) {
+  const hiddenTypes = useUiLayout((s) => s.hiddenTypes);
+  const hiddenConf = useUiLayout((s) => s.hiddenConfidence);
+  const hiddenRisk = useUiLayout((s) => s.hiddenRisk);
+  const activeCount = hiddenTypes.length + hiddenConf.length + hiddenRisk.length;
   return (
-    <div className="sx-tour-chip absolute bottom-3 left-3 z-20 flex items-center gap-2 border border-[var(--sx-ink)] bg-[var(--sx-surface)] py-1 pl-3 pr-1 text-[12px]">
-      <span>New here?</span>
-      <button type="button" className="sx-link font-semibold" onClick={() => useTour.getState().open(1)}>Take the 60-second tour</button>
-      <button type="button" className="sx-icon-btn h-6 w-6" aria-label="Dismiss the tour suggestion" onClick={() => useUiLayout.getState().dismissTourChip()}><X className="h-3.5 w-3.5" /></button>
+    <div className="absolute left-3 top-3 z-20">
+      <button
+        type="button"
+        onClick={onOpen}
+        aria-label={activeCount > 0 ? `Filters & Legend (${activeCount} hidden)` : "Filters & Legend"}
+        title="Filters & Legend ["
+        className="sx-btn h-8 gap-1.5 rounded-md border-[var(--sx-hairline)] bg-[var(--sx-surface)]/95 px-3 text-[12px] font-medium shadow-md hover:border-[var(--sx-ink-muted)] hover:bg-[var(--sx-surface-alt)]"
+      >
+        <SlidersHorizontal className="h-3.5 w-3.5 shrink-0 text-[var(--sx-ink-muted)]" aria-hidden />
+        <span>Filters &amp; Legend</span>
+        {activeCount > 0 && (
+          <span className="inline-flex items-center gap-1 border-l border-[var(--sx-hairline)] pl-1.5 text-[11px] font-semibold text-[var(--sx-brand-text)]">
+            <span className="h-1.5 w-1.5 rounded-full bg-[var(--sx-brand)]" aria-hidden />
+            <span className="sx-mono">{activeCount}</span>
+          </span>
+        )}
+      </button>
     </div>
   );
 }
 
-/** With the rail collapsed, the legend is one click away on the canvas. */
-export function LegendButton() {
-  const { open, setOpen, ref } = useMenu();
+/** Shown when a node is selected while the Details panel is manually collapsed. */
+export function DetailsPill({ name, onOpen, className = "right-3 top-3" }: { name: string; onOpen: () => void; className?: string }) {
   return (
-    <div ref={ref} className="absolute left-3 top-3 z-20">
-      <button type="button" className="sx-btn h-7 bg-[var(--sx-surface)]" aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(!open)}>Legend</button>
-      {open && (
-        <div role="dialog" aria-label="Legend" className="sx-menu left-0 top-9 w-72 p-3 text-[12px]">
-          <p className="sx-label">Lines: how sure we are</p>
-          {([["Certain", "read in the code", undefined], ["Inferred", "deduced", "5 3"], ["Unresolved", "target unknown", "1.5 3"]] as const).map(([l, h, dash]) => (
-            <p key={l} className="mt-1.5 flex items-center gap-2">
-              <svg width="30" height="8" aria-hidden><line x1="1" y1="4" x2="29" y2="4" style={{ stroke: "var(--sx-ink)", strokeWidth: 1.5, strokeDasharray: dash }} /></svg>
-              {l} <span className="text-[var(--sx-ink-muted)]">· {h}</span>
-            </p>
-          ))}
-          <p className="sx-label mt-3">Colour: direction only</p>
-          <p className="mt-1 flex items-center gap-2"><span className="sx-tag" data-dir="up">UP</span> what it depends on</p>
-          <p className="mt-1 flex items-center gap-2"><span className="sx-tag" data-dir="down">DN</span> what it affects</p>
-          <p className="sx-label mt-3">Boxes: the tag says the type</p>
-          <p className="mt-1 leading-relaxed text-[var(--sx-ink-muted)]">
-            {(["Domain", "Module", "Program", "Copybook", "Field", "Table", "BusinessRule", "Job", "Transaction"] as const).map((l) => `${TAG[l]} ${LABELS[l].plain.toLowerCase()}`).join(" · ")}
-          </p>
-          <p className="mt-2 text-[var(--sx-ink-muted)]">Risk is a number (and a bigger box), never a colour. A yellow diamond marks a call we could not resolve.</p>
-        </div>
-      )}
+    <div className={`absolute z-20 ${className}`}>
+      <button
+        type="button"
+        onClick={onOpen}
+        title="Show details ]"
+        aria-label={`Show details for ${name} (])`}
+        className="sx-btn h-8 max-w-[260px] gap-1.5 rounded-md border-[var(--sx-hairline)] bg-[var(--sx-surface)]/95 px-3 text-[12px] font-medium shadow-md hover:border-[var(--sx-ink-muted)] hover:bg-[var(--sx-surface-alt)]"
+      >
+        <PanelRightOpen className="h-3.5 w-3.5 shrink-0 text-[var(--sx-brand-text)]" aria-hidden />
+        <span className="truncate">Details · <span className="sx-mono">{name}</span></span>
+      </button>
     </div>
   );
 }

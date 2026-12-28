@@ -1,6 +1,9 @@
-import { ClipboardList, GitPullRequest, Moon, MoreHorizontal, PanelsTopLeft, Sun } from "lucide-react";
+import { Check, ChevronDown, ClipboardList, GitPullRequest, Moon, Settings, Sun } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
+import { useAsk } from "../../../store/ask";
+import { useImpact } from "../../../store/impact";
+import { useLens } from "../../../store/lens";
 import { useSession } from "../../../store/session";
 import { useTour } from "../../../store/tour";
 import { useUi } from "../../../store/ui";
@@ -9,47 +12,60 @@ import { AskBar } from "../../ask/AskBar";
 import type { GraphActions } from "../../graph/useGraphActions";
 import { ROLES } from "../../role/RolePicker";
 import { SearchBox } from "../../search/SearchBox";
+import { formatDatasetLabel, shortDatasetLabel } from "../../ui/DatasetBadge";
 import { LogoMark } from "../../ui/Logo";
 import { QueryTime } from "../ConnectionBanner";
 import { useAuditDialog } from "../../audit/audit";
 import { usePrDialog } from "../../pr/pr";
 import { devMode } from "./dev";
 
-/** The schematic top bar (GRAPH_UI_PROMPT §8): mark, search + ask, role, status, theme, Panels, ⋯. */
+/** Calm 5-zone top bar: Logo+Status · Unified Command · Quiet Actions · Persona · Settings. */
 export function SxTopBar({ actions, onSwitchDb, onHome, onPanel, onReset }: {
   actions: GraphActions; onSwitchDb: () => void; onHome?: () => void;
   onPanel: (id: PanelId) => void; onReset: () => void;
 }) {
-  const pick = useUiLayout((s) => s.theme);
-  const setTheme = useUiLayout((s) => s.setTheme);
-  const theme = resolveSxTheme(pick);
   return (
-    <header className="relative z-30 flex h-14 shrink-0 items-center gap-2 border-b-2 border-[var(--sx-brand)] bg-[var(--sx-surface)] px-3 2xl:gap-3.5 2xl:px-4">
+    <header className="relative z-40 flex h-14 shrink-0 items-center gap-3 border-b border-[var(--sx-line-subtle)] bg-[var(--sx-surface)] px-4">
       <h1 className="sr-only">LegacyLens: explore the legacy system</h1>
-      <div className="shrink-0"><Wordmark onHome={onHome} /></div>
-      <div className="flex min-w-0 flex-1 items-center gap-2 overflow-visible [&_[data-tour=ask]]:block 2xl:gap-3">
-        <SearchBox actions={actions} />
-        <AskBar />
+
+      {/* 1. Left: Logo + minimal green live status */}
+      <div className="flex shrink-0 items-center gap-3">
+        <Wordmark onHome={onHome} />
+        <Status onSwitchDb={onSwitchDb} />
+        {devMode() && <span className="hidden shrink-0 whitespace-nowrap 2xl:inline"><QueryTime /></span>}
       </div>
-      <RoleSeg />
-      <div className="flex shrink-0 items-center divide-x divide-[var(--sx-hairline)] border border-[var(--sx-hairline)] bg-[var(--sx-surface)]">
-        <button type="button" className="sx-icon-btn !w-auto shrink-0 gap-1.5 whitespace-nowrap border-0 px-2.5 text-xs font-medium"
-          title="Analyze PR diff (dry-run)" onClick={() => usePrDialog.getState().setOpen(true)}>
+
+      {/* 2. Center: Unified Ask + Quick-Find command bar */}
+      <div className="flex min-w-0 flex-1 justify-center overflow-visible">
+        <div className="flex h-9 w-full max-w-[460px] min-w-0 items-center gap-1 rounded-lg border border-[var(--sx-hairline)] bg-[var(--sx-surface-alt)] px-1.5 transition-colors focus-within:border-[var(--sx-brand)]">
+          <AskBar variant="unified" />
+          <span className="h-4 w-px shrink-0 bg-[var(--sx-hairline)]" aria-hidden />
+          <SearchBox actions={actions} variant="unified" />
+        </div>
+      </div>
+
+      {/* 3–5. Right: Quiet actions, persona dropdown, single settings menu */}
+      <div className="flex shrink-0 items-center gap-1.5">
+        <button
+          type="button"
+          className="inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md px-2.5 text-xs font-medium text-[var(--sx-ink-muted)] hover:bg-[var(--sx-surface-alt)] hover:text-[var(--sx-ink)]"
+          title="Analyze PR diff (dry-run)"
+          onClick={() => usePrDialog.getState().setOpen(true)}
+        >
           <GitPullRequest className="h-3.5 w-3.5 shrink-0" aria-hidden /> Analyze PR
         </button>
-        <button type="button" className="sx-icon-btn !w-auto shrink-0 gap-1.5 whitespace-nowrap border-0 px-2.5 text-xs font-medium"
-          title="Junk Finder & Compliance Audit Log" onClick={() => useAuditDialog.getState().openTo("orphans")}>
-          <ClipboardList className="h-3.5 w-3.5 shrink-0" aria-hidden /> Junk &amp; Audit
+        <button
+          type="button"
+          className="inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md px-2.5 text-xs font-medium text-[var(--sx-ink-muted)] hover:bg-[var(--sx-surface-alt)] hover:text-[var(--sx-ink)]"
+          title="Junk Finder & Compliance Audit Log"
+          onClick={() => useAuditDialog.getState().openTo("orphans")}
+        >
+          <ClipboardList className="h-3.5 w-3.5 shrink-0" aria-hidden /> Audit
         </button>
+        <span className="mx-0.5 h-4 w-px bg-[var(--sx-hairline)]" aria-hidden />
+        <RoleMenu />
+        <SettingsMenu onPanel={onPanel} onSwitchDb={onSwitchDb} onHome={onHome} onReset={onReset} />
       </div>
-      <Status onSwitchDb={onSwitchDb} />
-      {devMode() && <span className="hidden shrink-0 whitespace-nowrap 2xl:inline"><QueryTime /></span>}
-      <button type="button" className="sx-icon-btn shrink-0" aria-label={`Switch to ${theme === "dark" ? "light" : "dark"} theme`} title="Theme"
-        onClick={() => setTheme(theme === "dark" ? "light" : "dark")}>
-        {theme === "dark" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
-      </button>
-      <PanelsMenu onPanel={onPanel} onReset={onReset} />
-      <MoreMenu onSwitchDb={onSwitchDb} onHome={onHome} onReset={onReset} />
     </header>
   );
 }
@@ -57,26 +73,61 @@ export function SxTopBar({ actions, onSwitchDb, onHome, onPanel, onReset }: {
 function Wordmark({ onHome }: { onHome?: () => void }) {
   const mark = (
     <span className="flex items-center gap-2">
-      <LogoMark size={28} />
-      <span className="sx-brand text-[17px] tracking-[-0.01em]"><b className="font-bold">Legacy</b>Lens</span>
+      <LogoMark size={26} />
+      <span className="text-[16px] tracking-[-0.01em] text-[var(--sx-ink)]"><b className="font-bold">Legacy</b>Lens</span>
     </span>
   );
   return onHome
-    ? <button type="button" onClick={onHome} aria-label="Return to LegacyLens landing page" title="Back to Landing Page">{mark}</button>
+    ? <button type="button" onClick={onHome} aria-label="Return to LegacyLens landing page" title="Back to Landing Page" className="rounded-md px-1 py-0.5 hover:bg-[var(--sx-surface-alt)]">{mark}</button>
     : mark;
 }
 
-function RoleSeg() {
+function RoleMenu() {
   const role = useSession((s) => s.role) ?? "architect";
   const setRole = useSession((s) => s.setRole);
+  const { open, setOpen, ref } = useMenu();
+  const cur = ROLES.find((r) => r.id === role)!;
+  const Icon = cur.icon;
   return (
-    <div role="radiogroup" aria-label="Role" className="sx-seg shrink-0" data-brand>
-      {ROLES.map((r) => (
-        <button key={r.id} type="button" role="radio" aria-checked={r.id === role} title={r.wording}
-          className="shrink-0 whitespace-nowrap" onClick={() => setRole(r.id)}>
-          {r.id === "business" ? "Business" : r.title}
-        </button>
-      ))}
+    <div ref={ref} className="relative shrink-0">
+      <button
+        type="button"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        onClick={() => setOpen(!open)}
+        title={`Persona: ${cur.title} (${cur.wording})`}
+        className="inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--sx-hairline)] bg-[var(--sx-surface-alt)] px-2.5 text-xs font-medium text-[var(--sx-ink)] hover:border-[var(--sx-ink-muted)]"
+      >
+        <Icon className="h-3.5 w-3.5 shrink-0 text-[var(--sx-ink-muted)]" aria-hidden />
+        <span>{cur.id === "business" ? "Business" : cur.title}</span>
+        <ChevronDown className="h-3.5 w-3.5 shrink-0 text-[var(--sx-ink-muted)]" aria-hidden />
+      </button>
+      {open && (
+        <div role="menu" aria-label="Persona" className="sx-menu right-0 top-10 w-64">
+          <p className="sx-label px-2 pb-1 pt-1.5">Viewpoint</p>
+          {ROLES.map((r) => {
+            const RIcon = r.icon;
+            const active = r.id === role;
+            return (
+              <button
+                key={r.id}
+                type="button"
+                role="menuitemradio"
+                aria-checked={active}
+                onClick={() => { setRole(r.id); setOpen(false); }}
+                className={active ? "bg-[var(--sx-surface-alt)]" : undefined}
+              >
+                <RIcon className={`h-3.5 w-3.5 shrink-0 ${active ? "text-[var(--sx-brand-text)]" : "text-[var(--sx-ink-muted)]"}`} aria-hidden />
+                <span className="min-w-0 flex-1">
+                  <span className="block font-medium text-[var(--sx-ink)]">{r.id === "business" ? "Business" : r.title}</span>
+                  <span className="block truncate text-[11px] text-[var(--sx-ink-muted)]">{r.wording}</span>
+                </span>
+                {active && <Check className="h-3.5 w-3.5 shrink-0 text-[var(--sx-brand-text)]" aria-hidden />}
+              </button>
+            );
+          })}
+        </div>
+      )}
     </div>
   );
 }
@@ -85,21 +136,24 @@ function Status({ onSwitchDb }: { onSwitchDb: () => void }) {
   const conn = useSession((s) => s.connection);
   const { open, setOpen, ref } = useMenu();
   if (!conn) return null;
+  const stats = `${conn.schema.nodeCount.toLocaleString("en-US")} nodes · ${conn.schema.relationshipCount.toLocaleString("en-US")} relationships`;
+  const fullLabel = formatDatasetLabel(conn.schema.dataset, conn.schema.datasetLabel) ?? conn.database;
+  const label = shortDatasetLabel(conn.schema.dataset, conn.schema.datasetLabel) ?? conn.database;
   return (
     <div ref={ref} className="relative shrink-0">
       <button type="button" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}
-        className="sx-mono flex shrink-0 items-center gap-1.5 whitespace-nowrap text-[11px] text-[var(--sx-ink-muted)] hover:text-[var(--sx-ink)]">
-        <span className="inline-block h-2 w-2 shrink-0 bg-[var(--sx-ink)]" aria-hidden />
-        <span>{conn.database}</span>
-        <span className="hidden 2xl:inline">· {conn.schema.nodeCount.toLocaleString("en-US")} nodes</span>
-        <span className="sr-only">, connected</span>
+        title={`${fullLabel} (${conn.database}) · Connected · ${stats}`}
+        className="sx-mono flex h-7 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-[var(--sx-hairline)] bg-[var(--sx-surface-alt)] px-2.5 text-[11px] text-[var(--sx-ink-muted)] hover:border-[var(--sx-ink-muted)] hover:text-[var(--sx-ink)]">
+        <span className="inline-block h-2 w-2 shrink-0 rounded-full bg-[var(--sx-safe-text)]" aria-hidden />
+        <span className="max-w-none">{label}</span>
+        <span className="sr-only">, connected ({stats})</span>
       </button>
       {open && (
-        <div role="menu" className="sx-menu right-0 top-8 w-64">
+        <div role="menu" className="sx-menu left-0 top-9 w-64">
           <p className="px-2 py-1.5 text-[12px] text-[var(--sx-ink-muted)]">
-            Connected · {conn.schema.nodeCount.toLocaleString("en-US")} nodes · {conn.schema.relationshipCount.toLocaleString("en-US")} relationships
+            Connected to <b className="text-[var(--sx-ink)]">{conn.database}</b> · {stats}
           </p>
-          <button type="button" role="menuitem" onClick={onSwitchDb}>Switch database…</button>
+          <button type="button" role="menuitem" onClick={() => { setOpen(false); onSwitchDb(); }}>Switch database…</button>
         </div>
       )}
     </div>
@@ -112,57 +166,57 @@ const PANELS: { id: PanelId; label: string; key: string }[] = [
   { id: "drawer", label: "Bottom drawer", key: "\\" },
 ];
 
-function PanelsMenu({ onPanel, onReset }: { onPanel: (id: PanelId) => void; onReset: () => void }) {
+function SettingsMenu({ onPanel, onSwitchDb, onHome, onReset }: {
+  onPanel: (id: PanelId) => void; onSwitchDb: () => void; onHome?: () => void; onReset: () => void;
+}) {
+  const pick = useUiLayout((s) => s.theme);
+  const setTheme = useUiLayout((s) => s.setTheme);
+  const theme = resolveSxTheme(pick);
   const collapsed = useUiLayout((s) => s.collapsed);
   const folded = useUiLayout((s) => s.interpFolded);
-  const titleBlock = useUiLayout((s) => s.titleBlock);
+  const lens = useLens((s) => s.lens);
+  const impact = useImpact((s) => s.params !== null);
+  const answer = useAsk((s) => s.answer !== null);
+  const drawerOpen = impact || answer;
+  const railBlocked = lens !== "graph";
   const { open, setOpen, ref } = useMenu();
-  const item = (label: string, on: boolean, act: () => void, key?: string) => (
-    <button type="button" role="menuitemcheckbox" aria-checked={on} onClick={act}>
-      <span className="inline-flex h-3.5 w-3.5 items-center justify-center border border-[var(--sx-ink)]" aria-hidden>
-        {on && <span className="h-2 w-2 bg-[var(--sx-ink)]" />}
+
+  const item = (label: string, on: boolean, act: () => void, key?: string, disabled?: boolean) => (
+    <button key={label} type="button" role="menuitemcheckbox" aria-checked={on} disabled={disabled} onClick={act}
+      className={disabled ? "opacity-45" : undefined}>
+      <span className="inline-flex h-3.5 w-3.5 items-center justify-center rounded-sm border border-[var(--sx-ink-muted)]" aria-hidden>
+        {on && !disabled && <span className="h-2 w-2 rounded-[1px] bg-[var(--sx-brand)]" />}
       </span>
       <span className="flex-1">{label}</span>
-      {key && <kbd className="sx-mono text-[10.5px] text-[var(--sx-ink-muted)]">{key}</kbd>}
+      {key && <kbd className="sx-mono text-[11px] text-[var(--sx-ink-muted)]">{key}</kbd>}
     </button>
   );
-  return (
-    <div ref={ref} className="relative shrink-0">
-      <button type="button" className="sx-icon-btn shrink-0" aria-haspopup="menu" aria-expanded={open} aria-label="Panels" title="Panels" onClick={() => setOpen(!open)}>
-        <PanelsTopLeft className="h-4 w-4" />
-      </button>
-      {open && (
-        <div role="menu" aria-label="Panels" className="sx-menu right-0 top-9 w-64">
-          <p className="sx-label px-2 pb-1 pt-1.5">Show panels</p>
-          {PANELS.map((pnl) => item(pnl.label, !collapsed[pnl.id], () => onPanel(pnl.id), pnl.key))}
-          {item("Question strip, full", !folded, () => useUiLayout.getState().setInterpFolded(!folded))}
-          {item("Title block", titleBlock, () => useUiLayout.getState().setTitleBlock(!titleBlock))}
-          <div className="my-1 border-t border-[var(--sx-hairline)]" />
-          <button type="button" role="menuitem" onClick={() => { onReset(); setOpen(false); }}>Reset layout</button>
-        </div>
-      )}
-    </div>
-  );
-}
 
-function MoreMenu({ onSwitchDb, onHome, onReset }: { onSwitchDb: () => void; onHome?: () => void; onReset: () => void }) {
-  const { open, setOpen, ref } = useMenu();
-  const run = (f: () => void) => () => { setOpen(false); f(); };
-  const items: [string, () => void][] = [
-    ["Take the 60-second tour", () => useTour.getState().open(1)],
-    ["Keyboard shortcuts (?)", () => useUi.getState().setShortcutsOpen(true)],
-    ["Reset layout", onReset],
-    ["Switch database…", onSwitchDb],
-    ...(onHome ? [["Back to the landing page", onHome] as [string, () => void]] : []),
-  ];
   return (
     <div ref={ref} className="relative shrink-0">
-      <button type="button" className="sx-icon-btn shrink-0" aria-haspopup="menu" aria-expanded={open} aria-label="More" title="More" onClick={() => setOpen(!open)}>
-        <MoreHorizontal className="h-4 w-4" />
+      <button type="button" className="sx-icon-btn shrink-0" aria-haspopup="menu" aria-expanded={open}
+        aria-label="Workspace settings" title="Theme, panels, tour & shortcuts" onClick={() => setOpen(!open)}>
+        <Settings className="h-4 w-4" />
       </button>
       {open && (
-        <div role="menu" aria-label="More" className="sx-menu right-0 top-9 w-60">
-          {items.map(([label, act]) => <button key={label} type="button" role="menuitem" onClick={run(act)}>{label}</button>)}
+        <div role="menu" aria-label="Workspace settings" className="sx-menu right-0 top-10 w-64">
+          <button type="button" role="menuitem" onClick={() => { setTheme(theme === "dark" ? "light" : "dark"); }}>
+            {theme === "dark" ? <Sun className="h-3.5 w-3.5 text-[var(--sx-ink-muted)]" aria-hidden /> : <Moon className="h-3.5 w-3.5 text-[var(--sx-ink-muted)]" aria-hidden />}
+            <span className="flex-1">Switch to {theme === "dark" ? "light" : "dark"} theme</span>
+          </button>
+          <div className="my-1 border-t border-[var(--sx-hairline)]" />
+          <p className="sx-label px-2 pb-1 pt-1">Panels</p>
+          {PANELS.map((pnl) => {
+            const disabled = (pnl.id === "rail" && railBlocked) || (pnl.id === "drawer" && !drawerOpen);
+            return item(pnl.label, !collapsed[pnl.id], () => onPanel(pnl.id), pnl.key, disabled);
+          })}
+          {item("Question strip, full", !folded, () => useUiLayout.getState().setInterpFolded(!folded))}
+          <div className="my-1 border-t border-[var(--sx-hairline)]" />
+          <button type="button" role="menuitem" onClick={() => { setOpen(false); useTour.getState().open(1); }}>Take the 60-second tour</button>
+          <button type="button" role="menuitem" onClick={() => { setOpen(false); useUi.getState().setShortcutsOpen(true); }}>Keyboard shortcuts (?)</button>
+          <button type="button" role="menuitem" onClick={() => { setOpen(false); onReset(); }}>Reset layout</button>
+          <button type="button" role="menuitem" onClick={() => { setOpen(false); onSwitchDb(); }}>Switch database…</button>
+          {onHome && <button type="button" role="menuitem" onClick={() => { setOpen(false); onHome(); }}>Back to landing page</button>}
         </div>
       )}
     </div>
