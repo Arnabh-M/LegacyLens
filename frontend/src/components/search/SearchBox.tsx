@@ -19,7 +19,7 @@ function useDebounced<T>(value: T, ms: number): T {
 }
 
 /** Type-ahead over every name in the graph (debounced 150 ms, arrow keys + Enter, Esc to close). */
-export function SearchBox({ actions }: { actions: GraphActions }) {
+export function SearchBox({ actions, variant = "default" }: { actions: GraphActions; variant?: "default" | "unified" }) {
   const role = useSession((s) => s.role) ?? "architect";
   const theme = useSession((s) => s.theme);
   const [text, setText] = useState("");
@@ -77,7 +77,85 @@ export function SearchBox({ actions }: { actions: GraphActions }) {
   };
 
   const show = open && q.length >= 2;
-  const expanded = hovered || focused || text.trim().length > 0;
+  const unified = variant === "unified";
+  const expanded = unified ? focused : hovered || focused || text.trim().length > 0;
+
+  if (unified) {
+    return (
+      <div ref={wrap} className="relative shrink-0">
+        <button
+          type="button"
+          onClick={() => inputRef.current?.focus()}
+          title="Quick find node (/)"
+          aria-label="Quick find node (/)"
+          className="inline-flex h-7 items-center gap-1.5 rounded-md px-2 text-xs text-muted hover:bg-surface hover:text-ink"
+        >
+          <Search className="h-3.5 w-3.5 shrink-0" aria-hidden />
+          <Kbd>/</Kbd>
+        </button>
+        <div
+          className={
+            expanded
+              ? "ll-panel ll-enter absolute right-0 top-10 z-[60] w-[min(460px,90vw)] rounded-lg border border-accent bg-surface p-2 shadow-2xl"
+              : "pointer-events-none absolute right-0 top-0 h-0 w-0 overflow-hidden opacity-0"
+          }
+        >
+          <div className="flex h-9 items-center gap-2 rounded-md border border-line bg-raised px-2.5 focus-within:border-accent">
+            {res.isFetching ? <Loader2 className="h-4 w-4 shrink-0 animate-spin text-muted" aria-hidden /> : <Search className="h-4 w-4 shrink-0 text-muted" aria-hidden />}
+            <input
+              ref={inputRef}
+              id={SEARCH_ID}
+              value={text}
+              placeholder="Jump to program, field, table, or job…"
+              aria-label="Search programs, data items, tables, jobs"
+              role="combobox"
+              aria-expanded={show}
+              aria-controls={listId}
+              aria-autocomplete="list"
+              aria-activedescendant={show && hits[active] ? `${listId}-${active}` : undefined}
+              onChange={(e) => { setText(e.target.value); setOpen(true); }}
+              onFocus={() => { setFocused(true); setOpen(true); }}
+              onBlur={() => { setFocused(false); setOpen(false); }}
+              onKeyDown={(e) => {
+                if (e.key === "Escape") { e.stopPropagation(); setOpen(false); setFocused(false); inputRef.current?.blur(); return; }
+                onKey(e);
+              }}
+              className="h-full min-w-0 flex-1 bg-transparent text-[13px] text-ink outline-none placeholder:text-muted"
+              style={{ outline: "none" }}
+            />
+            <Kbd>Esc</Kbd>
+          </div>
+          {show && (
+            <div className="mt-1.5 max-h-[60vh] overflow-y-auto pt-1">
+              {res.isError && <p className="p-2.5 text-sm text-danger">{errorText(res.error)}</p>}
+              {res.isSuccess && hits.length === 0 && (
+                <p className="p-2.5 text-sm text-muted">Nothing matches “{q}”. Try <span className="font-mono">ACCT</span> or <span className="font-mono">CUST</span>.</p>
+              )}
+              <ul id={listId} role="listbox" aria-label="Search results">
+                {hits.map((h, i) => {
+                  const m = LABELS[h.label];
+                  const Icon = m.icon;
+                  const names = namesFor(h.label, role);
+                  return (
+                    <li key={h.id} id={`${listId}-${i}`} role="option" aria-selected={i === active}
+                      onMouseEnter={() => setActive(i)} onMouseDown={(e) => { e.preventDefault(); choose(h); }}
+                      className={`cursor-pointer rounded-md px-2.5 py-2 ${i === active ? "bg-raised" : ""}`}>
+                      <div className="flex items-center gap-2">
+                        <Icon className="h-4 w-4 shrink-0" style={{ color: m.color[theme] }} aria-hidden />
+                        <span className={`font-semibold ${m.mono ? "font-mono text-[13px]" : ""}`}>{displayName(h.label, h.name, role)}</span>
+                        <Tech>{names.primary}{names.secondary ? ` · ${names.secondary}` : ""}</Tech>
+                      </div>
+                      <p className="ml-6 mt-0.5 text-[12.5px] text-muted">{h.context}</p>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          )}
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div

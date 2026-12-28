@@ -164,7 +164,7 @@ export function GraphLens({ actions, insets, sx }: { actions: GraphActions; inse
     // Wait a frame so freshly added nodes have their size.
     const t = setTimeout(() => fitInto(cy, focus.ids, insetsRef.current), 30);
     return () => clearTimeout(t);
-  }, [focus]);
+  }, [focus, insets.bottom]);
 
   const empty = Object.keys(view.nodes).length === 0;
 

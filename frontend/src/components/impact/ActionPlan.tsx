@@ -52,7 +52,7 @@ export function ActionBar() {
   const counts = bucketCounts(plan);
   const shares = stripShares(plan);
   return (
-    <div className="shrink-0 border-b border-line px-4 pb-1.5 pt-2" data-testid="action-bar">
+    <div className="shrink-0 border-b border-line px-4 pb-2 pt-2.5" data-testid="action-bar">
       <div role="group" aria-label={`Action plan: ${planText(plan)}`} className="flex flex-wrap items-center gap-x-5 gap-y-1">
         {BUCKETS.map((b) => (
           <button key={b} type="button" onClick={() => show(b)} title={`${BUCKET_TEXT[b].label}: ${plan.rules[b] ?? ""} Click to see the list.`}
@@ -108,13 +108,13 @@ function TierBadge({ t, onClick }: { t: ApprovalTier; onClick: () => void }) {
 /** The tier with every reason that applies, above the four buckets. */
 function TierCard({ t }: { t: ApprovalTier }) {
   return (
-    <div className="border-l-4 py-1 pl-3" style={{ "--tone": TIER_COLOR[t.level], borderColor: "var(--tone)" } as CSSProperties}>
-      <p className="flex items-center gap-2 text-[13px]">
+    <div className="border border-line border-l-4 bg-raised/60 px-3.5 py-2.5" style={{ "--tone": TIER_COLOR[t.level], borderLeftColor: "var(--tone)" } as CSSProperties}>
+      <p className="flex flex-wrap items-center gap-2 text-[13px]">
         <TierMark level={t.level} />
         <span className="ll-tone font-semibold">Tier {t.level} · {t.name}</span>
         <span className="text-muted">needs: <b className="text-ink">{t.approver}</b></span>
       </p>
-      <ul className="ml-6 mt-1 list-disc text-[12px] text-muted">
+      <ul className="ml-6 mt-1.5 grid list-disc gap-1 text-[12px] text-muted">
         {t.reasons.map((r) => <li key={r}>{r}</li>)}
       </ul>
     </div>
@@ -134,7 +134,7 @@ function Gauge({ pct }: { pct: number }) {
 }
 
 /** The four buckets as folding sections, each with its rule and its items. */
-export function ActionBuckets() {
+export function ActionBuckets({ hideEmptySafe = false }: { hideEmptySafe?: boolean } = {}) {
   const result = useImpact((s) => s.result);
   const status = useImpact((s) => s.status);
   const focus = useActionFocus((s) => s.n);
@@ -151,32 +151,35 @@ export function ActionBuckets() {
   const plan = result?.actions;
   if (!plan)
     return <p className="text-muted">{status === "running" ? "Working out the action plan…" : status === "cancelled" ? "Stopped before the action plan arrived. Run it again to see it." : "Nothing here."}</p>;
+  const visibleBuckets = hideEmptySafe
+    ? BUCKETS.filter((b) => b !== "manual_audit" && (b !== "safe" || itemsIn(plan, "safe").length > 0))
+    : BUCKETS;
   return (
-    <div className="grid gap-3">
+    <div className="grid gap-4">
       {plan.tier && (
         <section ref={(el) => { refs.current.tier = el; }} aria-label="Approval tier" className="scroll-mt-2">
           <TierCard t={plan.tier} />
         </section>
       )}
-      {BUCKETS.map((b) => {
+      {visibleBuckets.map((b) => {
         const list = itemsIn(plan, b);
         return (
           <section key={b} ref={(el) => { refs.current[b] = el; }} aria-labelledby={`bucket-${b}`} className="scroll-mt-2">
             <h3>
               <button type="button" id={`bucket-${b}`} aria-expanded={open[b]} onClick={() => setOpen((o) => ({ ...o, [b]: !o[b] }))}
-                className={`flex w-full items-center gap-2 border-l-4 py-1 pl-2 text-left hover:bg-raised ${b === "manual_audit" ? "border-dotted" : ""}`}
+                className={`flex w-full items-center gap-2 border-l-4 bg-raised/40 px-2.5 py-1.5 text-left hover:bg-raised ${b === "manual_audit" ? "border-dotted" : ""}`}
                 style={{ borderColor: b === "manual_audit" ? "var(--ll-text)" : BUCKET_COLOR[b] }}>
                 {open[b] ? <ChevronDown className="h-3.5 w-3.5 shrink-0 text-muted" aria-hidden /> : <ChevronRight className="h-3.5 w-3.5 shrink-0 text-muted" aria-hidden />}
                 <BucketMark b={b} />
                 <span className={`text-[13px] font-semibold ${list.length ? "ll-tone" : ""}`} style={list.length ? tone(b) : undefined}>{BUCKET_TEXT[b].label}</span>
-                <span className="rounded-full bg-raised px-1.5 font-mono text-[11px]">{list.length}</span>
+                <span className="rounded-full bg-raised px-2 py-0.5 font-mono text-[11.5px]">{list.length}</span>
                 <span className="min-w-0 truncate text-[12px] text-muted" title={plan.rules[b]}>{plan.rules[b]}</span>
               </button>
             </h3>
             {open[b] && (list.length ? (
-              <ul className="ml-3 mt-1">{list.map((i) => <Row key={`${b}:${i.id}`} i={i} />)}</ul>
+              <ul className="ml-3 mt-1.5">{list.map((i) => <Row key={`${b}:${i.id}`} i={i} />)}</ul>
             ) : (
-              <p className="ml-6 mt-1 text-[12px] text-muted">{BUCKET_TEXT[b].empty}</p>
+              <p className="ml-6 mt-1.5 text-[12px] text-muted">{BUCKET_TEXT[b].empty}</p>
             ))}
           </section>
         );
@@ -191,15 +194,15 @@ function Row({ i }: { i: ActionItem }) {
   return (
     <li>
       <button type="button" onClick={() => pick(i.id)}
-        className="grid w-full grid-cols-[minmax(0,15rem)_minmax(0,1fr)_auto] items-baseline gap-3 border-t border-line py-1.5 text-left text-[13px] hover:bg-raised">
+        className="grid w-full grid-cols-[minmax(0,16rem)_minmax(0,1fr)_auto] items-baseline gap-3 border-t border-line px-2 py-2 text-left text-[13px] hover:bg-raised">
         <span className="flex min-w-0 flex-wrap items-baseline gap-1.5">
           <span className="truncate font-mono font-semibold">{i.name}</span>
           <Tech>{kind}</Tech>
-          {i.riskScore !== null && <span className="text-[11px] text-muted">risk {i.riskScore}</span>}
-          {i.confidence === "inferred" && <span className="text-[11px] text-warn">inferred</span>}
+          {i.riskScore !== null && <span className="text-[11.5px] text-muted">risk {i.riskScore}</span>}
+          {i.confidence === "inferred" && <span className="text-[11.5px] text-warn">inferred</span>}
         </span>
         <span className="text-[12px] text-muted">{i.reason}</span>
-        <span className="whitespace-nowrap font-mono text-[11px] text-muted">{i.evidence[0] ?? ""}{i.evidence.length > 1 ? ` +${i.evidence.length - 1}` : ""}</span>
+        <span className="whitespace-nowrap font-mono text-[11.5px] text-muted">{i.evidence[0] ?? ""}{i.evidence.length > 1 ? ` +${i.evidence.length - 1}` : ""}</span>
       </button>
     </li>
   );

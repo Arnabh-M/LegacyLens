@@ -123,7 +123,7 @@ function RowHeader({ row, level, marked, selected, open }: { row: MatrixRow; lev
       <span className="flex items-center gap-2 pl-2">
         <button type="button" onClick={() => selectEverywhere(row.id)} title={`Select ${row.name}`}
           className={`font-mono hover:underline ${selected ? "font-semibold text-accent-text" : marked ? "text-ink" : "text-muted"}`}>{row.name}</button>
-        <span className="text-[11px] text-muted">{level === "module" ? `${row.size} programs` : `${row.size} lines`}</span>
+        <span className="text-[11px] text-muted">{level === "module" ? `${row.size} ${row.size === 1 ? "program" : "programs"}` : `${row.size} ${row.size === 1 ? "line" : "lines"}`}</span>
         {level === "module" && (
           <button type="button" onClick={open} className="ml-auto rounded border border-line px-1.5 text-[11px] text-muted hover:text-ink" title={`Show the programs inside ${row.name}`}>Open</button>
         )}

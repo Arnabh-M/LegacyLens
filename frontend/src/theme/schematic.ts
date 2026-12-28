@@ -21,22 +21,22 @@ export interface SxTokens {
 
 export const SX: Record<ThemeName, SxTokens> = {
   light: {
-    paper: "#EDEFF1", grid: "#DCE0E5", surface: "#FBFCFC", surfaceAlt: "#F6F7F8",
-    ink: "#15202B", inkMuted: "#586470", hairline: "#C9CED4",
-    upstream: "#2447C8", downstream: "#BE3412",
-    flag: "#F2C230", flagTint: "#FFFBEA", flagInk: "#15202B",
-    onFill: "#FFFFFF", fieldBg: "#15202B", fieldFg: "#FFFFFF", fieldMuted: "#B8C0C8",
-    warnText: "#7A5600", safeText: "#1B6A40",
-    brand: "#E8650F", brandText: "#A84507", onBrand: "#15202B",
+    paper: "#F6F8FA", grid: "#CBD5E1", surface: "#FFFFFF", surfaceAlt: "#EEF2F6",
+    ink: "#0F172A", inkMuted: "#475569", hairline: "#CBD5E1",
+    upstream: "#1D4ED8", downstream: "#C2410C",
+    flag: "#EAB308", flagTint: "#FEF9C3", flagInk: "#0F172A",
+    onFill: "#FFFFFF", fieldBg: "#0F172A", fieldFg: "#FFFFFF", fieldMuted: "#CBD5E1",
+    warnText: "#854D0E", safeText: "#147035",
+    brand: "#C2410C", brandText: "#9A3412", onBrand: "#FFFFFF",
   },
   dark: {
-    paper: "#10151B", grid: "#1B222A", surface: "#161C23", surfaceAlt: "#141A20",
-    ink: "#E6EAEE", inkMuted: "#93A0AD", hairline: "#2D3640",
-    upstream: "#7D9BFF", downstream: "#FF8A63",
-    flag: "#F2C230", flagTint: "#2A2411", flagInk: "#15202B",
-    onFill: "#0E1318", fieldBg: "#E6EAEE", fieldFg: "#10151B", fieldMuted: "#4A5663",
-    warnText: "#F2C230", safeText: "#5BD08E",
-    brand: "#FF7A1A", brandText: "#FF9A4D", onBrand: "#10151B",
+    paper: "#0B0E14", grid: "#1E2534", surface: "#12161F", surfaceAlt: "#1A202E",
+    ink: "#EDF1F7", inkMuted: "#9AA5B5", hairline: "#242B3A",
+    upstream: "#7BA4FF", downstream: "#FF8B66",
+    flag: "#F0B429", flagTint: "#241E10", flagInk: "#0B0E14",
+    onFill: "#0B0E14", fieldBg: "#EDF1F7", fieldFg: "#0B0E14", fieldMuted: "#475569",
+    warnText: "#F5C242", safeText: "#4ADE80",
+    brand: "#F97316", brandText: "#FB923C", onBrand: "#0B0E14",
   },
 };
 

@@ -23,7 +23,7 @@ export function TypeBadge({ label, showSecondary = true }: { label: NodeLabel; s
 
 export function Tech({ children }: { children: React.ReactNode }) {
   return (
-    <span className="rounded-[5px] border border-line px-1.5 py-px font-mono text-[10.5px] text-muted">{children}</span>
+    <span className="rounded-[5px] border border-line px-1.5 py-px font-mono text-[11px] text-muted">{children}</span>
   );
 }
 
