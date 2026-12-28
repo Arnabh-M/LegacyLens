@@ -220,7 +220,7 @@ export function LineageLens({ result }: { result: LensResult }) {
           </div>
           {legendOpen && (
             <div role="dialog" aria-label="Lineage flow legend"
-              className="ll-panel ll-enter absolute right-0 top-9 z-30 w-72 rounded-lg border border-line-strong bg-surface p-3 text-xs shadow-xl">
+              className="ll-panel sx-pop-in absolute right-0 top-9 z-30 w-72 rounded-lg border border-line-strong bg-surface p-3 text-xs shadow-xl">
               <div className="mb-2 flex items-center justify-between border-b border-line pb-1.5">
                 <span className="font-semibold text-ink">Flow legend</span>
                 <span className="text-[11px] text-muted">Width = link count</span>

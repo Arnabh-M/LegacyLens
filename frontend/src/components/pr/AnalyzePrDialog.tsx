@@ -100,9 +100,9 @@ export function AnalyzePrDialog() {
   const showInputs = !result || editingInput;
 
   return (
-    <div data-modal-backdrop className="fixed inset-0 z-50 flex items-center justify-center bg-black/35 p-6 backdrop-blur-[2px]" onClick={() => setOpen(false)}>
+    <div data-modal-backdrop className="sx-fade-in fixed inset-0 z-50 flex items-center justify-center bg-black/35 p-6 backdrop-blur-[2px]" onClick={() => setOpen(false)}>
       <div ref={box} data-modal-dialog role="dialog" aria-modal="true" aria-labelledby="analyze-pr-title"
-        className="ll-panel ll-dialog-in flex max-h-[86vh] w-[900px] max-w-[92vw] flex-col overflow-hidden border border-line-strong bg-surface shadow-2xl"
+        className="ll-panel sx-pop-in flex max-h-[86vh] w-[900px] max-w-[92vw] flex-col overflow-hidden border border-line-strong bg-surface shadow-2xl"
         onClick={(e) => e.stopPropagation()}>
         <header className="flex items-center gap-2.5 border-b border-line px-5 py-3.5">
           <GitPullRequest className="h-4 w-4 text-accent-text" aria-hidden />

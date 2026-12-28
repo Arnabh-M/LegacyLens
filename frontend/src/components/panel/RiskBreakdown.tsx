@@ -54,7 +54,7 @@ export function RiskBreakdown({ risk }: { risk: Risk }) {
               </span>
             </div>
             <div className="mt-1 h-1.5 overflow-hidden rounded bg-raised" role="presentation">
-              <div className={`h-full rounded ${b.bar}`} style={{ width: `${(f.contribution / f.weight) * 100}%` }} />
+              <div className={`h-full rounded transition-[width] duration-[360ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${b.bar}`} style={{ width: `${(f.contribution / f.weight) * 100}%` }} />
             </div>
           </li>
         ))}

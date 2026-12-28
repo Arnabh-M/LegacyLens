@@ -2,7 +2,6 @@ import { Check, ChevronDown, ClipboardList, GitPullRequest, Moon, Settings, Sun 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import { useAsk } from "../../../store/ask";
-import { useGraph } from "../../../store/graph";
 import { useImpact } from "../../../store/impact";
 import { useLens } from "../../../store/lens";
 import { useSession } from "../../../store/session";
@@ -178,7 +177,6 @@ function SettingsMenu({ onPanel, onSwitchDb, onHome, onReset }: {
   const lens = useLens((s) => s.lens);
   const impact = useImpact((s) => s.params !== null);
   const answer = useAsk((s) => s.answer !== null);
-  const selected = useGraph((s) => s.selected !== null);
   const drawerOpen = impact || answer;
   const railBlocked = lens !== "graph";
   const { open, setOpen, ref } = useMenu();
@@ -209,7 +207,7 @@ function SettingsMenu({ onPanel, onSwitchDb, onHome, onReset }: {
           <div className="my-1 border-t border-[var(--sx-hairline)]" />
           <p className="sx-label px-2 pb-1 pt-1">Panels</p>
           {PANELS.map((pnl) => {
-            const disabled = (pnl.id === "rail" && railBlocked) || (pnl.id === "right" && !selected) || (pnl.id === "drawer" && !drawerOpen);
+            const disabled = (pnl.id === "rail" && railBlocked) || (pnl.id === "drawer" && !drawerOpen);
             return item(pnl.label, !collapsed[pnl.id], () => onPanel(pnl.id), pnl.key, disabled);
           })}
           {item("Question strip, full", !folded, () => useUiLayout.getState().setInterpFolded(!folded))}

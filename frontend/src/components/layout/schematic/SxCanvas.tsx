@@ -171,7 +171,7 @@ export function QuickStartBar({ onDismiss }: { onDismiss: () => void }) {
         type="button"
         disabled={tracing}
         onClick={() => void traceFlow()}
-        className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-[var(--sx-hairline)] bg-[var(--sx-surface-alt)] px-3 py-1 text-[12px] font-medium text-[var(--sx-ink)] hover:border-[var(--sx-brand)] disabled:opacity-50"
+        className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-[var(--sx-hairline)] bg-[var(--sx-surface-alt)] px-3 py-1 text-[12px] font-medium text-[var(--sx-ink)] transition-transform duration-150 hover:-translate-y-0.5 hover:border-[var(--sx-brand)] active:translate-y-0 disabled:opacity-50"
       >
         {tracing ? <Loader2 className="h-3.5 w-3.5 animate-spin text-[var(--sx-brand-text)]" aria-hidden /> : <Waypoints className="h-3.5 w-3.5 text-[var(--sx-brand-text)]" aria-hidden />}
         <span>Trace <span className="sx-mono">{sampleField}</span> data flow</span>
@@ -179,7 +179,7 @@ export function QuickStartBar({ onDismiss }: { onDismiss: () => void }) {
       <button
         type="button"
         onClick={() => void useAsk.getState().ask("Show the riskiest programs.")}
-        className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-[var(--sx-hairline)] bg-[var(--sx-surface-alt)] px-3 py-1 text-[12px] font-medium text-[var(--sx-ink)] hover:border-[var(--sx-brand)]"
+        className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-[var(--sx-hairline)] bg-[var(--sx-surface-alt)] px-3 py-1 text-[12px] font-medium text-[var(--sx-ink)] transition-transform duration-150 hover:-translate-y-0.5 hover:border-[var(--sx-brand)] active:translate-y-0"
       >
         <Sparkles className="h-3.5 w-3.5 text-[var(--sx-brand-text)]" aria-hidden />
         <span>Find riskiest program</span>
@@ -187,7 +187,7 @@ export function QuickStartBar({ onDismiss }: { onDismiss: () => void }) {
       <button
         type="button"
         onClick={() => usePrDialog.getState().setOpen(true)}
-        className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-[var(--sx-hairline)] bg-[var(--sx-surface-alt)] px-3 py-1 text-[12px] font-medium text-[var(--sx-ink)] hover:border-[var(--sx-brand)]"
+        className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-[var(--sx-hairline)] bg-[var(--sx-surface-alt)] px-3 py-1 text-[12px] font-medium text-[var(--sx-ink)] transition-transform duration-150 hover:-translate-y-0.5 hover:border-[var(--sx-brand)] active:translate-y-0"
       >
         <GitPullRequest className="h-3.5 w-3.5 text-[var(--sx-ink-muted)]" aria-hidden />
         <span>Run PR dry-run</span>

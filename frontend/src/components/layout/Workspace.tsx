@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 
 import { useAsk } from "../../store/ask";
 import { useGraph } from "../../store/graph";
@@ -122,12 +122,17 @@ function ClassicWorkspace({ onSwitchDb, onHome }: WorkspaceProps) {
   );
 }
 
-/** What both workspaces do: role homes, the first-visit tour, lens focus, keyboard shortcuts. */
+/** What both workspaces do: initial arrival framing, the first-visit tour, lens focus, keyboard shortcuts. */
 export function useWorkspace(actions: GraphActions) {
   const lens = useLens((s) => s.lens);
-  // Arrive at the role's home (and go there again when the role changes): D-067.
-  const role = useSession((s) => s.role);
-  useEffect(() => { void applyHome(role ?? "architect", actions); }, [role, actions]);
+  // Apply the starting home framing only once on mount; switching roles in the top bar
+  // updates persona wording/framing without resetting lenses or expanding/opening nodes.
+  const roleInit = useRef(false);
+  useEffect(() => {
+    if (roleInit.current) return;
+    roleInit.current = true;
+    void applyHome(useSession.getState().role ?? "architect", actions);
+  }, [actions]);
 
   // First visit: offer the 60-second tour (once; the top bar's compass brings it back).
   useEffect(() => { if (!useSession.getState().tourSeen) useTour.getState().open(0); }, []);

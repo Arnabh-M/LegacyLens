@@ -107,8 +107,6 @@ export function SxImpactDrawer({ collapsed, onToggle, onExpand }: {
         className={`relative flex h-[52px] shrink-0 items-center gap-2.5 border-b border-[var(--sx-line-subtle)] px-4 ${collapsed ? "cursor-pointer hover:bg-[var(--sx-surface-alt)]/50" : ""}`}
         title={collapsed ? "Click to expand impact details (\\)" : undefined}
       >
-        <span aria-hidden className="pointer-events-none absolute left-1/2 top-1 h-[3px] w-10 -translate-x-1/2 rounded-full bg-[var(--sx-hairline)]" />
-
         <h2 className="min-w-0 truncate text-[13px] font-semibold text-[var(--sx-ink)]">
           <span className="text-[var(--sx-ink-muted)] font-medium">Impact:</span>{" "}
           <span className="sx-mono">{displayName(p.startLabel, p.startName, role)}</span>
@@ -220,14 +218,14 @@ export function SxImpactDrawer({ collapsed, onToggle, onExpand }: {
           role="dialog"
           aria-label="Impact trace options"
           style={{ right: optsPos.right, bottom: optsPos.bottom }}
-          className="fixed z-50 w-72 rounded-lg border border-[var(--sx-hairline)] bg-[var(--sx-surface)] p-4 shadow-2xl"
+          className="sx-pop-in fixed z-50 w-72 rounded-lg border border-[var(--sx-hairline)] bg-[var(--sx-surface)] p-4 shadow-2xl"
         >
           <Reach field={field} />
         </div>
       )}
 
       {!collapsed && (
-        <div className="flex min-h-0 flex-1 flex-col">
+        <div className="sx-slide-up flex min-h-0 flex-1 flex-col">
           <div role="tablist" aria-label="Impact details" className="flex shrink-0 items-center gap-1 border-b border-[var(--sx-line-subtle)] px-5 pt-1.5">
             <button
               type="button"
@@ -256,7 +254,7 @@ export function SxImpactDrawer({ collapsed, onToggle, onExpand }: {
             </button>
           </div>
 
-          <div role="tabpanel" className="min-h-0 flex-1 overflow-y-auto px-5 py-4">
+          <div key={tab} role="tabpanel" className="sx-tab-in min-h-0 flex-1 overflow-y-auto px-5 py-4">
             {status === "error" ? (
               <Failed />
             ) : tab === "plan" ? (

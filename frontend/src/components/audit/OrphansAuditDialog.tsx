@@ -109,9 +109,9 @@ export function OrphansAuditDialog({ actions }: { actions: GraphActions }) {
   };
 
   return (
-    <div data-modal-backdrop className="fixed inset-0 z-50 flex items-center justify-center bg-black/35 p-6 backdrop-blur-[2px]" onClick={close}>
+    <div data-modal-backdrop className="sx-fade-in fixed inset-0 z-50 flex items-center justify-center bg-black/35 p-6 backdrop-blur-[2px]" onClick={close}>
       <div ref={box} data-modal-dialog role="dialog" aria-modal="true" aria-labelledby="audit-dialog-title"
-        className="ll-panel ll-dialog-in flex max-h-[86vh] w-[900px] max-w-[92vw] flex-col overflow-hidden border border-line-strong bg-surface shadow-2xl"
+        className="ll-panel sx-pop-in flex max-h-[86vh] w-[900px] max-w-[92vw] flex-col overflow-hidden border border-line-strong bg-surface shadow-2xl"
         onClick={(e) => e.stopPropagation()}>
         <header className="flex flex-nowrap items-center gap-2.5 border-b border-line px-5 py-3.5">
           <h2 id="audit-dialog-title" className="shrink-0 whitespace-nowrap text-[15px] font-bold">Junk Finder &amp; Audit Log</h2>
@@ -143,7 +143,7 @@ export function OrphansAuditDialog({ actions }: { actions: GraphActions }) {
               </Button>
               {exportOpen && (
                 <div role="menu" aria-label="Export options"
-                  className="ll-panel ll-enter absolute right-0 top-9 z-30 w-48 rounded-lg border border-line-strong bg-surface p-1 text-xs shadow-xl">
+                  className="ll-panel sx-pop-in absolute right-0 top-9 z-30 w-48 rounded-lg border border-line-strong bg-surface p-1 text-xs shadow-xl">
                   <button type="button" role="menuitem"
                     onClick={() => { void copyMd(); setExportOpen(false); }}
                     className="flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-left text-ink hover:bg-raised">

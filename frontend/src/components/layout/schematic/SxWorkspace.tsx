@@ -6,6 +6,7 @@ import "@fontsource/ibm-plex-mono/latin-500.css";
 import "@fontsource/ibm-plex-mono/latin-600.css";
 import "../../../styles/schematic.css";
 
+import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type RefObject } from "react";
 import { Group, Panel, Separator, usePanelRef, type Layout, type PanelImperativeHandle } from "react-resizable-panels";
 
@@ -29,7 +30,7 @@ import { Toaster } from "../../ui/Toaster";
 import { ConnectionBanner } from "../ConnectionBanner";
 import { ShortcutsDialog } from "../Chrome";
 import { useWorkspace, type WorkspaceProps } from "../Workspace";
-import { DetailsPill, FiltersPill, QuickStartBar, SxAnswerCanvas, SxImpactCanvas, SxLensBar } from "./SxCanvas";
+import { QuickStartBar, SxAnswerCanvas, SxImpactCanvas, SxLensBar } from "./SxCanvas";
 import { SxImpactDrawer } from "./SxImpactDrawer";
 import { SxInterpretation } from "./SxInterpretation";
 import { SxLeftRail } from "./SxLeftRail";
@@ -64,6 +65,7 @@ export default function SxWorkspace({ onSwitchDb, onHome }: WorkspaceProps) {
   const selected = useGraph((s) => s.selected);
   const viewNodes = useGraph((s) => s.view.nodes);
   const role = useSession((s) => s.role) ?? "architect";
+  const hiddenFilters = useUiLayout((s) => s.hiddenTypes.length + s.hiddenConfidence.length + s.hiddenRisk.length);
   const narrow = useNarrow();
   const [animating, setAnimating] = useState(false);
   const [quickDismissed, setQuickDismissed] = useState(false);
@@ -75,27 +77,44 @@ export default function SxWorkspace({ onSwitchDb, onHome }: WorkspaceProps) {
   // Left rail filters apply to Graph, Impact Graph, and Answer Graph; hidden on non-graph lenses.
   const railAutoHidden = lens !== "graph";
   const railShut = railAutoHidden || collapsed.rail;
-  const rightShut = !selected || collapsed.right;
+  const rightShut = collapsed.right;
   const selectedNode = selected ? (viewNodes[selected] ?? impactNodes[selected] ?? answerNodes[selected]) : undefined;
-  const selectedName = selectedNode ? displayName(selectedNode.label, selectedNode.name, role) : selected ?? "";
+  const rawSelectedName = selectedNode ? displayName(selectedNode.label, selectedNode.name, role) : null;
+  const selectedShort = rawSelectedName
+    ? (rawSelectedName.length > 14 ? `${rawSelectedName.slice(0, 13)}…` : rawSelectedName)
+    : null;
+  const leftPeekLabel = hiddenFilters > 0 ? `Filters (${hiddenFilters})` : "Filters";
+  const rightPeekLabel = selectedShort ?? "Details";
+  const bottomPeekLabel = drawerKind === "impact" ? "Action Plan" : "Answer";
 
   const railAutoHiddenRef = useRef(railAutoHidden);
   railAutoHiddenRef.current = railAutoHidden;
-  const selectedRef = useRef(selected);
-  selectedRef.current = selected;
+  // Guard ResizeObserver callbacks fired mid-animation during programmatic expand/collapse
+  // so intermediate pixel widths never overwrite Zustand's collapsed state and re-open the panel.
+  const programmaticRef = useRef<Record<PanelId, boolean>>({ rail: false, right: false, drawer: false });
+  const progTimerRef = useRef<Record<PanelId, number>>({ rail: 0, right: 0, drawer: 0 });
+  const animTimerRef = useRef(0);
+
+  const markProgrammatic = (id: PanelId) => {
+    programmaticRef.current[id] = true;
+    window.clearTimeout(progTimerRef.current[id]);
+    progTimerRef.current[id] = window.setTimeout(() => { programmaticRef.current[id] = false; }, 300);
+    setAnimating(true);
+    window.clearTimeout(animTimerRef.current);
+    animTimerRef.current = window.setTimeout(() => setAnimating(false), 260);
+  };
 
   /** Open or close a panel imperatively: animate once (never during a drag). */
   const syncHandle = (id: PanelId, open: boolean) => {
     const p = refs[id].current;
     if (!p) return;
-    setAnimating(true);
+    markProgrammatic(id);
     if (open) {
       if (p.isCollapsed()) p.expand();
-      if (p.getSize().inPixels < PANEL_DEFAULTS[id] * 0.5) p.resize(PANEL_DEFAULTS[id]);
+      if (p.getSize().asPercentage < 4) p.resize(PANEL_DEFAULTS[id]);
     } else if (!p.isCollapsed()) {
       p.collapse();
     }
-    window.setTimeout(() => setAnimating(false), 200);
   };
 
   const setPanel = (id: PanelId, open: boolean) => {
@@ -106,28 +125,33 @@ export default function SxWorkspace({ onSwitchDb, onHome }: WorkspaceProps) {
     useUiLayout.getState().setCollapsed("drawer", false);
     const p = refs.drawer.current;
     if (!p) return;
-    setAnimating(true);
+    markProgrammatic("drawer");
     if (p.isCollapsed()) p.expand();
     const targetH = Math.min(Math.round(window.innerHeight * 0.62), Math.max(320, Math.round(window.innerHeight * 0.42)));
     if (p.getSize().inPixels < targetH - 12) p.resize(targetH);
-    window.setTimeout(() => setAnimating(false), 200);
   };
 
   const toggle = (id: PanelId) => {
     if (id === "rail" && railAutoHidden) return;
-    if (id === "right" && !selected) return;
-    setPanel(id, useUiLayout.getState().collapsed[id]);
+    if (id === "drawer" && !drawerKind) return;
+    const willOpen = useUiLayout.getState().collapsed[id];
+    if (id === "drawer" && drawerKind === "impact" && willOpen) {
+      expandImpactDrawer();
+      return;
+    }
+    setPanel(id, willOpen);
   };
   const reset = () => {
     useUiLayout.getState().reset();
     for (const id of ["rail", "right", "drawer"] as const) {
       const p = refs[id].current;
       if (!p) continue;
+      markProgrammatic(id);
       const shouldShut = id === "rail" ? railAutoHidden || useUiLayout.getState().collapsed.rail
-        : id === "right" ? !selected || useUiLayout.getState().collapsed.right
+        : id === "right" ? useUiLayout.getState().collapsed.right
           : drawerKind === "impact";
-      if (shouldShut) p.collapse();
-      else { p.expand(); p.resize(PANEL_DEFAULTS[id]); }
+      if (shouldShut) { if (!p.isCollapsed()) p.collapse(); }
+      else { if (p.isCollapsed()) p.expand(); p.resize(PANEL_DEFAULTS[id]); }
     }
   };
 
@@ -140,7 +164,7 @@ export default function SxWorkspace({ onSwitchDb, onHome }: WorkspaceProps) {
     syncHandle("right", !rightShut);
   }, [rightShut, narrow]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Details: open when a node is selected, collapse to 0px when cleared.
+  // Details: auto-open when a node is selected, collapse cleanly when deselected.
   useEffect(() => {
     setPanel("right", Boolean(selected));
   }, [selected]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -152,13 +176,13 @@ export default function SxWorkspace({ onSwitchDb, onHome }: WorkspaceProps) {
     else if (drawerKind === "answer") setPanel("drawer", true);
   }, [drawerKind, impactKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // [ ] \ toggle the rail (on base Graph), details (when selected), and the drawer.
+  // [ ] \ toggle the rail (on base Graph), details, and the drawer.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const el = e.target instanceof Element ? e.target : document.body;
       if (el.closest("input, textarea, select, [contenteditable=true]") || e.ctrlKey || e.metaKey || e.altKey) return;
       const id = ({ "[": "rail", "]": "right", "\\": "drawer" } as Record<string, PanelId>)[e.key];
-      if (!id || (id === "drawer" && !drawerKind) || (id === "rail" && railAutoHidden) || (id === "right" && !selected)) return;
+      if (!id || (id === "drawer" && !drawerKind) || (id === "rail" && railAutoHidden)) return;
       e.preventDefault();
       toggle(id);
     };
@@ -167,9 +191,10 @@ export default function SxWorkspace({ onSwitchDb, onHome }: WorkspaceProps) {
   }); // re-bound each render: it reads the current context
 
   const onPanelResize = (id: PanelId, min: number) => (size: { inPixels: number }) => {
+    if (programmaticRef.current[id]) return;
     if (id === "rail" && railAutoHiddenRef.current) return;
-    if (id === "right" && !selectedRef.current) return;
-    const shut = size.inPixels <= min + 1;
+    const p = refs[id].current;
+    const shut = p ? p.isCollapsed() : size.inPixels <= min + 1;
     if (useUiLayout.getState().collapsed[id] !== shut) useUiLayout.getState().setCollapsed(id, shut);
   };
   const save = (group: string) => (layout: Layout, meta: { isUserInteraction: boolean; requestedLayout?: Layout }) => {
@@ -184,11 +209,6 @@ export default function SxWorkspace({ onSwitchDb, onHome }: WorkspaceProps) {
       onClose={() => { useGraph.getState().select(null); setPanel("right", false); }}
     />
   );
-  const detailsPillPos = lens === "graph" && (impact || answer)
-    ? "right-14 top-3"
-    : lens === "lineage"
-      ? "right-3 top-14"
-      : "right-3 top-3";
   const showQuickStart = !quickDismissed && lens === "graph" && !selected && !impact && !answer;
   const graphInsets = useMemo(
     () => (showQuickStart ? { left: 0, right: 0, top: 0, bottom: 72 } : NO_INSETS),
@@ -222,14 +242,41 @@ export default function SxWorkspace({ onSwitchDb, onHome }: WorkspaceProps) {
                   {impact && <SxImpactCanvas />}
                   {!impact && answer && <SxAnswerCanvas />}
                   {lens !== "graph" && <div className="sx-in-fade absolute inset-0 z-[15]"><LensView lens={lens} box={NO_INSETS} /></div>}
-                  {railShut && !railAutoHidden && <FiltersPill onOpen={() => setPanel("rail", true)} />}
-                  {selected && collapsed.right && (
-                    <DetailsPill name={selectedName} className={detailsPillPos} onOpen={() => setPanel("right", true)} />
+                  {!railAutoHidden && (
+                    <EdgeArrowTab
+                      side="left"
+                      open={!railShut}
+                      dot={railShut && hiddenFilters > 0}
+                      peekLabel={leftPeekLabel}
+                      title="Filters & Legend ["
+                      ariaLabel={railShut ? "Show Filters & Legend [" : "Hide Filters & Legend ["}
+                      onClick={() => toggle("rail")}
+                    />
+                  )}
+                  <EdgeArrowTab
+                    side="right"
+                    open={!rightShut}
+                    dot={rightShut && Boolean(selected)}
+                    peekLabel={rightPeekLabel}
+                    title="Details ]"
+                    ariaLabel={rightShut ? "Show Details ]" : "Hide Details ]"}
+                    className={narrow && !rightShut ? "right-[340px] z-30" : undefined}
+                    onClick={() => toggle("right")}
+                  />
+                  {drawerKind && (
+                    <EdgeArrowTab
+                      side="bottom"
+                      open={!collapsed.drawer}
+                      peekLabel={bottomPeekLabel}
+                      title={'Toggle drawer \\'}
+                      ariaLabel={collapsed.drawer ? "Expand drawer \\" : "Collapse drawer \\"}
+                      onClick={() => toggle("drawer")}
+                    />
                   )}
                   {showQuickStart && (
                     <QuickStartBar onDismiss={() => setQuickDismissed(true)} />
                   )}
-                  {narrow && selected && !collapsed.right && (
+                  {narrow && !rightShut && (
                     <div className="absolute bottom-0 right-0 top-0 z-30 w-[340px] border-l border-[var(--sx-hairline)]">{rightPanel}</div>
                   )}
                   <ConnectionBanner />
@@ -266,6 +313,64 @@ export default function SxWorkspace({ onSwitchDb, onHome }: WorkspaceProps) {
       <OrphansAuditDialog actions={actions} />
       <Tour actions={actions} />
     </div>
+  );
+}
+
+/** Consistent clickable drawer-edge arrow handle shared by left, right, and bottom panels. */
+function EdgeArrowTab({ side, open, onClick, title, ariaLabel, peekLabel, dot = false, className = "" }: {
+  side: "left" | "right" | "bottom";
+  open: boolean;
+  onClick: () => void;
+  title: string;
+  ariaLabel: string;
+  peekLabel?: string;
+  dot?: boolean;
+  className?: string;
+}) {
+  const pos = open
+    ? (side === "left"
+      ? "left-0 top-1/2 -translate-y-1/2 h-14 w-5 rounded-r-lg border border-l-0"
+      : side === "right"
+        ? "right-0 top-1/2 -translate-y-1/2 h-14 w-5 rounded-l-lg border border-r-0"
+        : "bottom-0 left-1/2 -translate-x-1/2 h-5 w-14 rounded-t-lg border border-b-0")
+    : (side === "left"
+      ? "left-0 top-1/2 -translate-y-1/2 h-11 min-w-6 px-1.5 rounded-r-lg border border-l-0"
+      : side === "right"
+        ? "right-0 top-1/2 -translate-y-1/2 h-11 min-w-6 px-1.5 rounded-l-lg border border-r-0"
+        : "bottom-0 left-1/2 -translate-x-1/2 h-6 min-w-12 px-2.5 rounded-t-lg border border-b-0");
+  const Icon = side === "left"
+    ? (open ? ChevronLeft : ChevronRight)
+    : side === "right"
+      ? (open ? ChevronRight : ChevronLeft)
+      : (open ? ChevronDown : ChevronUp);
+
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      data-side={side}
+      data-open={String(open)}
+      aria-expanded={open}
+      aria-label={ariaLabel}
+      title={title}
+      className={`sx-edge-tab absolute z-20 flex items-center justify-center border-[var(--sx-hairline)] bg-[var(--sx-surface)]/95 text-[var(--sx-ink-muted)] shadow-md backdrop-blur-sm active:scale-95 ${
+        open ? "hover:border-[var(--sx-brand)] hover:bg-[var(--sx-surface-alt)] hover:text-[var(--sx-ink)]" : ""
+      } ${pos} ${className}`}
+    >
+      {side === "right" && !open && peekLabel && (
+        <span className="sx-edge-label text-[11.5px] font-semibold tracking-tight">{peekLabel}</span>
+      )}
+      <Icon className="h-4 w-4 shrink-0" aria-hidden />
+      {side !== "right" && !open && peekLabel && (
+        <span className="sx-edge-label text-[11.5px] font-semibold tracking-tight">{peekLabel}</span>
+      )}
+      {dot && !open && (
+        <span
+          aria-hidden
+          className={`absolute top-1.5 h-1.5 w-1.5 rounded-full bg-[var(--sx-brand)] ${side === "left" ? "left-1.5" : "right-1.5"}`}
+        />
+      )}
+    </button>
   );
 }
 

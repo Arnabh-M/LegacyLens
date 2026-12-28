@@ -100,7 +100,7 @@ function Detail({ d, actions, onClose, hideClose }: { d: NodeDetail; actions: Gr
       : namesFor(node.label, role).primary;
 
   return (
-    <div className="ll-enter flex h-full min-h-0 flex-col">
+    <div key={node.id} className="sx-tab-in flex h-full min-h-0 flex-col">
       <div className="shrink-0 border-b border-line bg-surface px-5 pt-4">
         <header>
           <div className="flex items-center gap-2">
@@ -153,7 +153,7 @@ function Detail({ d, actions, onClose, hideClose }: { d: NodeDetail; actions: Gr
               </Button>
               {menuOpen && (
                 <div role="menu" aria-label="Node actions"
-                  className="ll-panel ll-enter absolute right-0 top-9 z-40 w-48 border border-line-strong bg-surface p-1 shadow-lg">
+                  className="ll-panel sx-pop-in absolute right-0 top-9 z-40 w-48 border border-line-strong bg-surface p-1 shadow-lg">
                   {EXPANDABLE.has(node.label) && onMap && !impactOn && (
                     <button type="button" role="menuitem"
                       onClick={() => { setMenuOpen(false); void actions.toggle(node.id); }}
@@ -213,7 +213,7 @@ function Detail({ d, actions, onClose, hideClose }: { d: NodeDetail; actions: Gr
         </div>
       </div>
 
-      <div key={tab} className="ll-tab-in min-h-0 flex-1 overflow-y-auto px-5 pb-5 pt-4">
+      <div key={tab} className="sx-tab-in min-h-0 flex-1 overflow-y-auto px-5 pb-5 pt-4">
         <div className="flex flex-col gap-5">
         {tab === "overview" && (
           <>

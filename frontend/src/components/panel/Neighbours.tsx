@@ -64,7 +64,7 @@ export function Neighbours({ id, actions }: { id: string; actions: GraphActions 
           return (
             <li key={verb}>
               <p className="mb-1 text-xs font-medium text-muted">{verb} · {rows.length}</p>
-              <ul className="grid gap-0.5">
+              <ul key={`${verb}-${isAll ? "all" : "cap"}`} className="sx-tab-in grid gap-0.5">
                 {shown.map(({ node, edge, out }) => {
                   const m = LABELS[node.label];
                   const Icon = m.icon;

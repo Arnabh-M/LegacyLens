@@ -113,7 +113,7 @@ export function ExplanationPanel({ ids, question, bring, title = "Explain in pla
                 {refsOpen ? <ChevronUp className="h-3.5 w-3.5" aria-hidden /> : <ChevronDown className="h-3.5 w-3.5" aria-hidden />}
               </button>
               {refsOpen && (
-                <div className="mt-2 flex flex-wrap gap-1.5">
+                <div className="sx-tab-in mt-2 flex flex-wrap gap-1.5">
                   {refs.map((ev) => <EvidenceChip key={ev.ref} ev={ev} bring={bring} />)}
                 </div>
               )}

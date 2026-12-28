@@ -113,7 +113,7 @@ export function AskBar({ variant = "default" }: { variant?: "default" | "unified
         <div
           data-ask-backdrop
           aria-hidden
-          className="fixed inset-0 z-40 bg-black/35 backdrop-blur-[2px]"
+          className="sx-fade-in fixed inset-0 z-40 bg-black/35 backdrop-blur-[2px]"
           onMouseDown={(e) => {
             e.preventDefault();
             closeEditor();
@@ -155,7 +155,7 @@ export function AskBar({ variant = "default" }: { variant?: "default" | "unified
           }}
           className={
             editing
-              ? "ll-panel ll-enter fixed left-1/2 top-16 z-50 w-[min(640px,90vw)] -translate-x-1/2 overflow-hidden rounded-lg border border-accent bg-surface p-0 shadow-2xl"
+              ? "ll-panel sx-pop-in fixed left-1/2 top-16 z-50 w-[min(640px,90vw)] -translate-x-1/2 overflow-hidden rounded-lg border border-accent bg-surface p-0 shadow-2xl"
               : "relative z-10 w-full"
           }
         >

@@ -37,7 +37,7 @@ export function SxLeftRail({ onCollapse }: { onCollapse: () => void }) {
   const types = LABEL_ORDER.filter((l) => l !== "Unknown" && ((counts[l] ?? 0) > 0 || hiddenTypes.includes(l)));
 
   return (
-    <aside aria-label="Filters and legend" className="flex h-full flex-col gap-5 overflow-y-auto bg-[var(--sx-surface)] px-4 py-3.5">
+    <aside aria-label="Filters and legend" className="sx-slide-right flex h-full flex-col gap-5 overflow-y-auto bg-[var(--sx-surface)] px-4 py-3.5">
       <div className="flex items-center gap-1.5">
         <Label>Show</Label>
         <span className="ml-auto flex items-center gap-1">
@@ -47,7 +47,7 @@ export function SxLeftRail({ onCollapse }: { onCollapse: () => void }) {
               Reset
             </button>
           )}
-          <button type="button" className="sx-icon-btn -mr-2" aria-label="Hide filters [" title="Hide filters [" onClick={onCollapse}>
+          <button type="button" className="sx-icon-btn -mr-2" aria-label="Hide filters and legend [" title="Hide filters &amp; legend [" onClick={onCollapse}>
             <PanelLeftClose className="h-4 w-4" />
           </button>
         </span>
