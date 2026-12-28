@@ -97,9 +97,11 @@ async def active_dataset() -> tuple[str | None, str | None]:
 # ---------------------------------------------------------------------------------- schema
 @cached(ttl=300)
 async def schema() -> SchemaSummary:
-    labels = await run_read("MATCH (n) RETURN labels(n)[0] AS name, count(*) AS count "
+    labels = await run_read("MATCH (n) WHERE NOT n:LLFlow "
+                            "RETURN labels(n)[0] AS name, count(*) AS count "
                             "ORDER BY count DESC")
-    rels = await run_read("MATCH ()-[r]->() RETURN type(r) AS name, count(*) AS count "
+    rels = await run_read("MATCH (a)-[r]->(b) WHERE NOT a:LLFlow AND NOT b:LLFlow "
+                          "RETURN type(r) AS name, count(*) AS count "
                           "ORDER BY count DESC")
     try:
         await run_read("RETURN gds.version() AS v")

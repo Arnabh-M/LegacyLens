@@ -24,7 +24,7 @@
 ## 1. Repo Snapshot
 
 - **Branch:** `main`
-- **HEAD:** `6f4c731` — `Sync AGENTS.md, update README.md, and add step-by-step DEMO.md`
+- **HEAD:** `77bfcdc` — `Ask bar floating auto-grow textarea, close on blur, fix demo button flash`
 - **Recent commits (`git log`):**
   - `6f4c731` `Sync AGENTS.md, update README.md, and add step-by-step DEMO.md`
   - `eaaaedd` `Add Junk Finder UI and read-only Compliance Audit Log`
@@ -44,7 +44,8 @@
   - `027ec6a`..`b5a635e` Schematic UI (`SchematicMap`, `SxWorkspace`, `SxImpactDrawer`, etc.)
   - `3cb1620` `Home page` / `d4d53d4` `Landing Page`
   - `fa593a2` `LegacyLens prototype: knowledge-graph explorer for legacy COBOL on Neo4j`
-- **Git status:** Clean (`nothing to commit, working tree clean`).
+- **Phase 3 handoff:** Local backend changes uncommitted on 77bfcdc. Active legacylens-carddemo enriched without reseeding. Existing frontend lockfile change preserved.
+- **Git status at Phase 2 handoff:** Existing `frontend/package-lock.json` modification preserved. New `data/parser/analysis/`, `data/tests/test_analysis.py`, `data/tests/test_flow.py` and this handoff are uncommitted.
 - **Planning/Decision docs:** `docs/`, `BUILD_PLAN*`, `DECISIONS*`, and `CLAUDE.md` are **NOT FOUND** in the repository. Decision IDs referenced in code comments reach **`D-084`** (`backend/app/api/recovery.py`, `backend/app/models/recovery.py`, `backend/app/impact/recovery.py`, `frontend/src/components/recovery/RecoveryGuide.tsx`, `recovery.ts`).
 
 ---
@@ -77,6 +78,8 @@
 
 ## 3. Verified Feature Status Matrix
 
+**Static analysis · Phases 1–3 complete.** Scoped statements, lightweight control flow, bounded reaching definitions, literal propagation, inferred dynamic targets, definition-linked tracing and simple MOVE capacity checks. See [analysis report](data/parser/analysis/README.md). CardDemo projection and read-only API available. Inter-program propagation and UI deferred.
+
 | Feature | Status | Verified Evidence & Gaps |
 |---|---|---|
 | **Core prototype (Phases 0–9) & lenses** | **DONE** | Backend `api/core.py`, `api/impact.py`, `api/lenses.py`, `api/ask.py`, `api/explain.py`, `api/health.py`. Frontend `LensView.tsx` + `GraphLens.tsx` (**5 lenses**: `graph` / `SchematicMap.tsx`, `table` `TableLens.tsx`, `matrix` `MatrixLens.tsx`, `lineage` `LineageLens.tsx`, `cards` `CardsLens.tsx`), plus `LandingPage.tsx`, `ConnectScreen.tsx`, `RolePicker.tsx`, `Tour.tsx`, `SearchBox.tsx`, `HonestyMeter.tsx`. |
@@ -98,6 +101,8 @@
 ---
 
 ## 4. Exact Data & Graph Contract (Verbatim from Code)
+
+**Offline contract.** From `data/`, `python -m parser.analysis raw/carddemo` prints both summaries. Use `--summary` for Phase 1 counts, `--show ir` for the original IR or `--export flow.json` for a new Phase 2 JSON file. `parser.analysis.engine.evaluate` consumes `analyze` output and returns a Report. `parser.analysis.lineage.Lineage` indexes direct pairs and traces definition-compatible paths. Scoped symbol IDs are distinct from graph UIDs. Legacy parser CSVs matched all 28 existing CardDemo files byte-for-byte.
 
 ### CSV Filenames & Exact Headers (`data/seed/` & `data/parser/cobol_parser.py`)
 **Nodes (`nodes_<Label>.csv`):**
@@ -156,6 +161,10 @@
 ---
 
 ## 5. Backend API & Frontend Surface Inventory
+
+Phase 3 adds a separate LLFlow projection with FlowSnapshot, FlowVariable, FlowCall and FLOWS_TO. Scoped IDs retain optional fieldUid and programUid links. Keep structural counts and expert CALLS separate. From the repo root on seeded CardDemo run `docker compose -p legacylens-carddemo exec -T backend python -m scripts.enrich_flow --apply` (omit --apply for dry run). Keep data/.tmp/flow-v1.json.gz local. Stale or incompatible datasets return unavailable.
+
+Frontend unchanged. GET /api/data-flow/summary checks availability. Under the same prefix use symbols (q, fieldUid, program), trace (id, direction, depth, limit), calls (program, unknownId), findings (program, id). Lists use limit and offset. Select a scoped ID from ambiguous choices. Render ordered path edge IDs with evidence and respect expertTarget, conflict and incomplete.
 
 ### Backend Endpoints (`backend/app/main.py` prefix `/api`)
 | Method & Path | File & Handler | Verified Purpose |
@@ -220,6 +229,10 @@
 
 ## Master Implementation Queue (Pending Team Approval)
 
+- [x] **Phase 2 offline data flow.** 44 new semantic and CLI tests passed. Full data suite on CardDemo 103 passed, 3 synthetic-only skips, zero failures. Data Ruff passed. 2,114 direct records, 1,705 scoped pairs, 31 definition-linked two-step paths, 3 inferred and 25 unresolved variable call sites. No reseeding.
+
+- [x] **Static data-flow foundation, Phase 1.** Baseline on CardDemo 18 passed, 3 skipped. New fixtures 41 passed. Full data suite on CardDemo 59 passed, 3 synthetic-only skips. Isolated synthetic run 58 passed, 4 CardDemo-only skips. No test failures. Data Ruff passed. Details in `data/parser/analysis/README.md`.
+
 - [x] **Item 1 — Markdown Export Gaps & Explain Rate Limiting:** Updated `frontend/src/components/report/report.ts` + `report.test.ts` to include `actions.tier` (Tier 1/2/3 + reasons + sensitive fields), `verified` calls audit trail, and unified `ActionPlan` traffic-light headings (`Must change`, `Must test`, `Safe`, `Manual audit`); added `limit_explain` (`explain_limiter`) on `POST /api/explain` (`backend/app/api/explain.py`, `ratelimit.py`, `tests/test_hosting.py`). Verified: frontend `npm test` (22 files, 244 passed), `npm run lint`, and `npm run typecheck` all passed; backend `ruff check .` passed and `pytest tests/test_hosting.py tests/test_explain.py` (30 passed); full backend `pytest` had 263 passed, 2 skipped, and 2 pre-existing failures unrelated to Item 1 (`test_core_api.py::test_schema` due to GDS disabled in `docker-compose.yml`, and `test_lenses.py::test_things_without_an_area_take_it_from_what_they_belong_to`); `data/` `pytest` 17 passed (`data/` `ruff` had 7 pre-existing errors in untouched `cobol_parser.py`).
 - [ ] **Item 2 — Dataset Badge, `"DB2"` Copy Generalization & Dataset-Aware Tests (`D-039`):** Expose active dataset status/badge (`synthetic` vs. `carddemo`), generalize hardcoded `"DB2"` strings across `backend/app/` and `frontend/src/` for VSAM/CardDemo compatibility, and make `backend/scripts/walk.py` / `demo_check.py` / story tests dataset-aware.
 - [ ] **Item 3 — CardDemo Parser Polish (`data/parser/cobol_parser.py`):** Note: literal `CALL '...'` / `EXEC CICS LINK|XCTL PROGRAM('...')` (`certain`) and single-line variable `CALL <var>` / `EXEC CICS` `PROGRAM(<var>)` (`inferred` / `Unknown`) are already parsed. Remaining gaps: verify dynamic `CALL` / `EXEC CICS LINK|XCTL` edges pointing to `Unknown` nodes emit `confidence = 'unresolved'` (matching `backend/app/db/verify.py`), handle multi-line `CALL` statements and cross-program `MOVE` propagation, add cross-copybook shadow-field detection, and standardize optional source metadata columns to camelCase (`sourceFile`, `startLine`, `endLine`, `sourceUrl`) to match existing `INT_PROPS` in `data/loader/load.py`.
@@ -230,6 +243,8 @@
 - [x] **Item 8 — MCP Bridge (`legacylens-mcp`):** Added decoupled read-only stdio MCP server (`mcp/legacylens_mcp/server.py`, `client.py`, `mcp/pyproject.toml`, `mcp/README.md`, `mcp/tests/test_server.py`) exposing `get_grounded_context`, `get_impact_and_blindspots`, and `check_change_gate` (with URL-encoded `node_id`, separate `unresolvedCount`/`manualAuditCount`, `requiresHumanVerification`, and `PAUSE` `agentDirective` on Tier 3 or unresolved calls; works with `mcp` v2 `MCPServer` and v1 `FastMCP` fallback), plus **"Copy MCP Context"** button in `NodePanel.tsx` (`mcp.ts`, `mcp.test.ts`). Verified: `mcp` `ruff check` passed and `pytest -q` passed (`4 passed` in isolated venv); `frontend` `npm test` (25 files, 251 passed), `npm run lint`, and `npm run typecheck` all passed.
 - [x] **Item 9 — Visuals Polish (`LineageLens.tsx`):** Upgraded `LineageLens.tsx` (`lineage.ts`, `lineage.test.ts`, `styles/index.css` `.ll-flow-line`) into a living Sankey blueprint with stage headers/counts, vertical guides, full upstream+downstream chain spotlighting (`traceChain` / `traceLinkChain`), `pointerEvents="none"` animated flow overlay (honoring `prefers-reduced-motion`), cursor-anchored wheel zoom (`0.45x`–`2.2x`), drag-pan, `ResizeObserver`-aware `Fit`/`-`/`+`/`Flow` toolbar, permanently mounted readout bar, and dataset-aware 1-click `"Trace sample field lineage"` empty state (`ACCT-ID` / `CUST-ACCT-NO` preference). Verified: `frontend` `npm test` (27 files, 258 passed), `npm run lint`, and `npm run typecheck` all passed.
 
+- [x] **Phase 3 backend integration.** 2,400 variables, 2,114 flows, 28 calls, 18 potential truncations. Backend targeted pytest 83 passed, isolated rollback test 1 passed, backend Ruff and CardDemo demo_check --wait --no-perf passed. Five live examples verified.
 **NEXT UP:**
+- **Static analysis follow-up, pending approval:** Integrate frontend tracing, call evidence and findings. Never infer execution feasibility from field-pair reachability alone.
 - **Teammate (parallel):** Items 2 & 3 (`data/`, `cobol_parser.py`, active dataset badge, `"DB2"` copy generalization).
 - **Next local session:** Pull teammate changes (`git pull origin main`) and run a targeted UI/UX polish pass (without colliding with Items 2 & 3).

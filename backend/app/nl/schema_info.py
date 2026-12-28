@@ -44,21 +44,25 @@ class SchemaInfo:
 @cached(ttl=300)
 async def schema_info() -> SchemaInfo:
     props = await run_read(
-        "MATCH (n) WITH labels(n)[0] AS l, keys(n) AS ks UNWIND ks AS k "
+        "MATCH (n) WHERE NOT n:LLFlow WITH labels(n)[0] AS l, keys(n) AS ks UNWIND ks AS k "
         "RETURN l, collect(DISTINCT k) AS ks ORDER BY l")
     pats = await run_read(
-        "MATCH (a)-[r]->(b) RETURN labels(a)[0] AS a, type(r) AS t, labels(b)[0] AS b, "
+        "MATCH (a)-[r]->(b) WHERE NOT a:LLFlow AND NOT b:LLFlow "
+        "RETURN labels(a)[0] AS a, type(r) AS t, labels(b)[0] AS b, "
         "count(*) AS c ORDER BY t, a, b")
     rprops = await run_read(
-        "MATCH ()-[r]->() WITH type(r) AS t, keys(r) AS ks UNWIND ks AS k "
+        "MATCH (a)-[r]->(b) WHERE NOT a:LLFlow AND NOT b:LLFlow "
+        "WITH type(r) AS t, keys(r) AS ks UNWIND ks AS k "
         "RETURN t, collect(DISTINCT k) AS ks ORDER BY t")
     small = await run_read(  # names of the labels with few nodes: areas, groups, screens…
-        "MATCH (n) WITH labels(n)[0] AS l, collect(n.name) AS names WHERE size(names) <= 30 "
+        "MATCH (n) WHERE NOT n:LLFlow WITH labels(n)[0] AS l, collect(n.name) AS names "
+        "WHERE size(names) <= 30 "
         "RETURN l, names ORDER BY l")
     enums = await run_read(
         "MATCH (p:Program) WITH collect(DISTINCT p.type) AS types, "
         "collect(DISTINCT p.riskBand) AS bands "
-        "MATCH ()-[r]->() WITH types, bands, collect(DISTINCT r.confidence) AS conf "
+        "MATCH (a)-[r]->(b) WHERE NOT a:LLFlow AND NOT b:LLFlow "
+        "WITH types, bands, collect(DISTINCT r.confidence) AS conf "
         "RETURN types, bands, conf")
     values = {f"{r['l']}.name": tuple(sorted(str(x) for x in r["names"] if x)) for r in small}
     if enums:

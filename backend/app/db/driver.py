@@ -59,6 +59,12 @@ def get_database() -> str:
     return _database
 
 
+def is_configured() -> bool:
+    """Local analysis artifacts belong only to the configured database."""
+    s = get_settings()
+    return _driver is not None and _target == (s.neo4j_uri, s.neo4j_user, s.neo4j_database)
+
+
 async def close() -> None:
     global _driver
     if _driver is not None:
