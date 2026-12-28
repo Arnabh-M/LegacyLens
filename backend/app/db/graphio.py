@@ -79,7 +79,13 @@ def context_for(label: str, p: dict[str, Any]) -> str:
         case "Copybook":
             return f"Copybook in domain {p.get('domain', '?')}"
         case "Table":
-            return f"DB2 table in schema {p.get('schema', '?')}"
+            schema = str(p.get("schema", "")).strip()
+            upper = schema.upper()
+            if upper == "VSAM":
+                return "VSAM dataset"
+            if upper == "FILE":
+                return "Sequential file"
+            return f"Table in schema {schema}" if schema else "Data store"
         case "BusinessRule":
             text = str(p.get("text", ""))
             return f"Business rule: {text[:80]}{'…' if len(text) > 80 else ''}"

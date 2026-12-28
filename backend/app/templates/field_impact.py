@@ -62,8 +62,8 @@ def describe_field(p: dict[str, Any], name: Names) -> str:
     return (f"Trace what is affected if the data item {name(p['id'])} "
             f"{CHANGE_WORDS[p['change']]}{to}: the copybook that defines it, every program that "
             f"includes it (split into those that use the field and those that only include it), "
-            f"the DB2 columns and tables it is stored in, the business rules on them, and the "
-            f"batch jobs that run the affected programs. Up to 3 hops.")
+            f"the mapped columns and tables/data stores it is stored in, the business rules on "
+            f"them, and the batch jobs that run the affected programs. Up to 3 hops.")
 
 
 FIELD = Template(

@@ -55,7 +55,7 @@ export function AskBar() {
   };
 
   return (
-    <div ref={wrap} data-tour="ask" className="relative hidden min-w-0 flex-1 xl:block">
+    <div ref={wrap} data-tour="ask" className="relative hidden min-w-[200px] flex-1 xl:block">
       <div
         className="flex h-[38px] items-center gap-2 rounded-[12px]! border border-transparent! px-3
           transition-[border-color,box-shadow] duration-[180ms] hover:border-orange-400! focus-within:border-amber-400!
@@ -69,7 +69,7 @@ export function AskBar() {
           aria-activedescendant={showExamples && active >= 0 ? `${listId}-${active}` : undefined}
           onChange={(e) => { setText(e.target.value); setActive(-1); }} onFocus={() => setOpen(true)} onKeyDown={onKey}
           className="h-full min-w-0 flex-1 bg-transparent text-ink outline-none placeholder:text-slate-400" style={{ outline: "none" }} />
-        {text.trim() ? <span className="flex shrink-0 items-center gap-1 text-xs text-muted"><CornerDownLeft className="h-3.5 w-3.5" aria-hidden /> to ask</span> : <Kbd>A</Kbd>}
+        {text.trim() ? <span className="flex shrink-0 items-center gap-1 whitespace-nowrap text-xs text-muted"><CornerDownLeft className="h-3.5 w-3.5" aria-hidden /> to ask</span> : <Kbd>A</Kbd>}
       </div>
       {showExamples && (
         <div className="ll-panel ll-enter absolute left-0 right-0 top-11 z-40 p-1.5">

@@ -23,7 +23,7 @@ VERBS: dict[tuple[str, str], tuple[str, str]] = {
     ("INCLUDES", "in"): ("is shared with", "is COPYed by"),
     ("DEFINES", "out"): ("defines the data items", "defines field(s)"),
     ("DEFINES", "in"): ("is defined in the record layout", "is defined in copybook"),
-    ("MAPS_TO", "out"): ("is stored in", "maps to DB2 column(s)"),
+    ("MAPS_TO", "out"): ("is stored in", "maps to column(s)"),
     ("MAPS_TO", "in"): ("stores the data item", "is mapped from field(s)"),
     ("USES_FIELD", "out"): ("works with the data items", "uses field(s)"),
     ("USES_FIELD", "in"): ("is used in the steps", "is used by paragraph(s)"),

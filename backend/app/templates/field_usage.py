@@ -42,7 +42,7 @@ def note(r: dict[str, Any]) -> str:
     if label == "Copybook":
         return "Defines the field"
     if label == "Column":
-        return f"DB2 column the field is stored in (table {r['n'].get('table', '?')})"
+        return f"Column the field is stored in (table {r['n'].get('table', '?')})"
     if paras:
         more = f" and {len(paras) - 2} more" if len(paras) > 2 else ""
         return f"Uses it in {', '.join(paras[:2])}{more}"
@@ -56,7 +56,7 @@ def summarize(a: AskAnswer, p: dict[str, Any], name: Names) -> str:
     cb = next((r.name for r in a.rows if r.label == "Copybook"), "?")
     return (f"{name(p['id'])} is defined in copybook {cb}. {plural(using, 'program')} use it, "
             f"{only} more only include the copybook. It is stored in "
-            f"{plural(cols, 'DB2 column')}.")
+            f"{plural(cols, 'column')}.")
 
 
 TEMPLATE = Template(
@@ -66,6 +66,6 @@ TEMPLATE = Template(
     examples=("Where is CUST-ACCT-NO used?", "Which programs use ACCT-BAL-AMT?"),
     describe=lambda p, name: (f"Find where the data item {name(p['id'])} is used: the copybook "
                               f"that defines it, every program that uses it (and in which "
-                              f"paragraphs), programs that only include it, and the DB2 columns "
+                              f"paragraphs), programs that only include it, and the columns "
                               f"it is stored in."),
     cypher=lambda p: CYPHER, summarize=summarize, anchor="id", note=note)

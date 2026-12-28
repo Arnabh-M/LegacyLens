@@ -73,6 +73,8 @@ class SchemaSummary(BaseModel):
     relationshipCount: int
     gdsAvailable: bool
     communityMethod: str | None = None
+    dataset: str | None = None
+    datasetLabel: str | None = None
 
 
 class ConnectResponse(BaseModel):

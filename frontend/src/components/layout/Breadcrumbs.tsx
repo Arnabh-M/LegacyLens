@@ -4,6 +4,7 @@ import { useGraph } from "../../store/graph";
 import { useSession } from "../../store/session";
 import { LABELS, displayName, namesFor } from "../../theme/labels";
 import { NODE_CAP, ancestors } from "../graph/model";
+import { DatasetBadge } from "../ui/DatasetBadge";
 import { Tech } from "../ui/TypeBadge";
 import { QueryTime } from "./ConnectionBanner";
 
@@ -14,6 +15,8 @@ export function Breadcrumbs() {
   const select = useGraph((s) => s.select);
   const focusOn = useGraph((s) => s.focusOn);
   const role = useSession((s) => s.role) ?? "architect";
+  const dataset = useSession((s) => s.connection?.schema.dataset);
+  const datasetLabel = useSession((s) => s.connection?.schema.datasetLabel);
   const count = Object.keys(view.nodes).length;
   const trail = selected && view.nodes[selected] ? [...ancestors(view, selected).reverse(), selected] : [];
   const pct = Math.min(100, (count / NODE_CAP) * 100);
@@ -38,8 +41,11 @@ export function Breadcrumbs() {
         );
       })}
       {trail.length === 0 && <span className="ml-1">· double-click a bubble to open it</span>}
-      <span className="ml-auto"><QueryTime /></span>
-      <span className="flex items-center gap-2" title="The map never shows more than 150 items, so it stays readable">
+      <span className="ml-auto flex shrink-0 items-center gap-2.5">
+        <QueryTime />
+        <DatasetBadge compact dataset={dataset} datasetLabel={datasetLabel} />
+      </span>
+      <span className="flex shrink-0 items-center gap-2 whitespace-nowrap" title="The map never shows more than 150 items, so it stays readable">
         {count} of {NODE_CAP} on screen
         <span className="h-1.5 w-16 overflow-hidden rounded bg-raised" aria-hidden>
           <span className={`block h-full ${pct > 85 ? "bg-warn" : "bg-info"}`} style={{ width: `${pct}%` }} />

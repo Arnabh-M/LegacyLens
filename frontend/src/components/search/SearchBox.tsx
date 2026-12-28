@@ -59,7 +59,7 @@ export function SearchBox({ actions }: { actions: GraphActions }) {
 
   const show = open && q.length >= 2;
   return (
-    <div ref={wrap} className="relative w-[440px] max-w-full">
+    <div ref={wrap} className="relative w-full min-w-[180px] max-w-[280px]">
       <div
         className="flex h-[38px] items-center gap-2 rounded-[12px]! border border-transparent! px-3
           transition-[border-color,box-shadow] duration-[180ms] hover:border-orange-400! focus-within:border-amber-400!

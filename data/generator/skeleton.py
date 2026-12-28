@@ -23,7 +23,8 @@ TIER_WEIGHTS = [2, 3, 3, 3, 2, 2]  # layers 0..5
 def build_hierarchy(ctx: Ctx) -> None:
     g, rng = ctx.g, ctx.rng
     system = g.add_node("System", "LEGACY-BANK", "LEGACY-BANK",
-                        description="Core banking platform (IBM z/OS, COBOL, CICS, DB2).")
+                        description="Core banking platform (IBM z/OS, COBOL, CICS, DB2).",
+                        source="synthetic")
     fixed_by_module: dict[str, list[str]] = {}
     for name, (module, _, _) in vocab.FIXED_PROGRAMS.items():
         fixed_by_module.setdefault(module, []).append(name)

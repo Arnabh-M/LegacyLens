@@ -72,6 +72,8 @@ def main() -> None:
         log.info("2/5 wiped database, constraints and indexes ready")
 
         counts = load.load_csvs(drv, db, seed_dir)
+        with drv.session(database=db) as s:
+            s.run("MATCH (sys:System) SET sys.source = $source", source=args.source).consume()
         nodes = sum(v for k, v in counts.items() if k[0].isupper() and not k.isupper())
         log.info("3/5 loaded %d nodes, %d relationships", nodes, sum(counts.values()) - nodes)
 

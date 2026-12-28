@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { formatDatasetLabel, shortDatasetLabel } from "../ui/DatasetBadge";
 import { summarize } from "./summary";
 
 describe("summarize", () => {
@@ -21,5 +22,23 @@ describe("summarize", () => {
     for (const label of ["Domain", "Module", "Program", "Paragraph", "Copybook", "Field", "Table", "Column",
       "BusinessRule", "Job", "Transaction", "Unknown", "System"] as const)
       expect(summarize({ label, name: "X", props: {} }).length).toBeGreaterThan(10);
+  });
+  it("labels VSAM and FILE tables without mislabeling them as DB2", () => {
+    const vsam = summarize({ label: "Table", name: "ACCTDAT", props: { schema: "VSAM" } });
+    expect(vsam).toContain("VSAM dataset");
+    expect(vsam).not.toMatch(/DB2/i);
+
+    const file = summarize({ label: "Table", name: "SYSIN", props: { schema: "FILE" } });
+    expect(file).toContain("sequential file");
+    expect(file).not.toMatch(/DB2/i);
+  });
+  it("formats dataset labels cleanly", () => {
+    expect(formatDatasetLabel("synthetic")).toBe("Synthetic Demo Bank");
+    expect(formatDatasetLabel("carddemo")).toBe("AWS CardDemo (Real COBOL)");
+    expect(formatDatasetLabel("custom", "My Bank")).toBe("My Bank");
+    expect(formatDatasetLabel(null, null)).toBeNull();
+    expect(shortDatasetLabel("synthetic")).toBe("Synthetic");
+    expect(shortDatasetLabel("carddemo")).toBe("CardDemo");
+    expect(shortDatasetLabel("custom", "My Bank")).toBe("My Bank");
   });
 });
