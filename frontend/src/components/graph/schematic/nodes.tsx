@@ -3,6 +3,8 @@
 import type { CSSProperties } from "react";
 
 import type { GraphNode, NodeLabel } from "../../../api/types";
+import { useSession } from "../../../store/session";
+import { LABELS } from "../../../theme/labels";
 import type { Box, Dir, Wire } from "./columns";
 
 export const TAG: Partial<Record<NodeLabel, string>> = {
@@ -54,6 +56,8 @@ function CropMarks({ b }: { b: Box }) {
 export function NodeShape({ b, n, dir, selected, subject, colName }: {
   b: Box; n: GraphNode; dir: Dir; selected: boolean; subject: boolean; colName?: string;
 }) {
+  const theme = useSession((s) => s.theme);
+  const typeColor = LABELS[n.label]?.color[theme] ?? dirColor(dir);
   const x = b.x - b.w / 2;
   const y = b.y - b.h / 2;
   const color = dirColor(dir);
@@ -66,6 +70,7 @@ export function NodeShape({ b, n, dir, selected, subject, colName }: {
       <g>
         <rect x={x} y={y} width={b.w} height={b.h} rx={8}
           style={{ fill: "var(--sx-surface)", stroke: selected ? "var(--sx-brand)" : "var(--sx-ink-muted)", strokeWidth: selected ? 2.2 : 1.4 }} />
+        <rect x={x + 1} y={y + 4} width={3} height={b.h - 8} rx={1.5} style={{ fill: typeColor }} />
         <text x={x + 12} y={y + 18} style={{ fill: "var(--sx-brand-text)", fontFamily: MONO, fontSize: 11, fontWeight: 600, letterSpacing: 0.8 }}>
           {n.label === "Field" ? "FIELD" : (TAG[n.label] ?? n.label).toUpperCase()}
         </text>
@@ -83,9 +88,10 @@ export function NodeShape({ b, n, dir, selected, subject, colName }: {
         <rect x={x} y={y} width={b.w} height={b.h} rx={8} style={{ fill: "var(--sx-surface)", stroke: selected ? "var(--sx-brand)" : color, strokeWidth: selected ? 2.2 : 1.2 }} />
         <path d={`M${x + 8} ${y}H${x + 38}V${y + b.h}H${x + 8}A8 8 0 0 1 ${x} ${y + b.h - 8}V${y + 8}A8 8 0 0 1 ${x + 8} ${y}Z`}
           style={{ fill: "var(--sx-surface-alt)" }} />
+        <rect x={x + 1} y={y + 4} width={3} height={b.h - 8} rx={1.5} style={{ fill: typeColor }} />
         <line x1={x + 38} y1={y} x2={x + 38} y2={y + b.h} style={{ stroke: "var(--sx-hairline)", strokeWidth: 1 }} />
-        <text x={x + 19} y={y + 22} textAnchor="middle" style={{ fill: color, fontFamily: MONO, fontSize: 11, fontWeight: 600 }}>R</text>
-        <text x={x + 19} y={y + 37} textAnchor="middle" style={{ fill: "var(--sx-ink)", fontFamily: MONO, fontSize: 11.5, fontWeight: 700 }}>{clip(num, 4)}</text>
+        <text x={x + 21} y={y + 22} textAnchor="middle" style={{ fill: color, fontFamily: MONO, fontSize: 11, fontWeight: 600 }}>R</text>
+        <text x={x + 21} y={y + 37} textAnchor="middle" style={{ fill: "var(--sx-ink)", fontFamily: MONO, fontSize: 11.5, fontWeight: 700 }}>{clip(num, 4)}</text>
         {wrap(text).map((line, i) => (
           <text key={i} x={x + 45} y={y + 14 + i * 12.5} style={{ fill: "var(--sx-ink)", fontFamily: SANS, fontSize: 11 }}>{line}</text>
         ))}
@@ -101,8 +107,9 @@ export function NodeShape({ b, n, dir, selected, subject, colName }: {
         style={{ fill: "var(--sx-surface)", stroke: selected ? "var(--sx-brand)" : muted ? "var(--sx-hairline)" : color, strokeWidth: selected ? 2.2 : 1.2, strokeDasharray: muted ? "2 3" : undefined }} />
       <path d={`M${x + 8} ${y}H${x + 34}V${y + b.h}H${x + 8}A8 8 0 0 1 ${x} ${y + b.h - 8}V${y + 8}A8 8 0 0 1 ${x + 8} ${y}Z`}
         style={{ fill: "var(--sx-surface-alt)" }} />
+      <rect x={x + 1} y={y + 4} width={3} height={b.h - 8} rx={1.5} style={{ fill: typeColor }} />
       <line x1={x + 34} y1={y} x2={x + 34} y2={y + b.h} style={{ stroke: "var(--sx-hairline)", strokeWidth: 1 }} />
-      <text x={x + 17} y={y + b.h / 2 + 3.5} textAnchor="middle" style={{ fill: muted ? "var(--sx-ink-muted)" : color, fontFamily: MONO, fontSize: 11, fontWeight: 600 }}>{TAG[n.label] ?? "?"}</text>
+      <text x={x + 18} y={y + b.h / 2 + 3.5} textAnchor="middle" style={{ fill: muted ? "var(--sx-ink-muted)" : color, fontFamily: MONO, fontSize: 11, fontWeight: 600 }}>{TAG[n.label] ?? "?"}</text>
       <text x={x + 41} y={line2 ? y + 14.5 : y + b.h / 2 + 4} style={{ fill: "var(--sx-ink)", fontFamily: MONO, fontSize: 12, fontWeight: 700 }}>{clip(n.name, Math.floor((b.w - 46) / 7.2))}</text>
       {line2 && <text x={x + 41} y={y + 28} style={{ fill: "var(--sx-ink-muted)", fontFamily: SANS, fontSize: 11 }}>{clip(line2, Math.floor((b.w - 46) / 5.8))}</text>}
       {selected && <CropMarks b={b} />}
@@ -153,12 +160,13 @@ export function DiamondShape({ b }: { b: Box }) {
 
 const DASH = { certain: undefined, inferred: "5 3", unresolved: "1.5 3" } as const;
 
-export function WirePath({ w, animate, hot }: { w: Wire; animate: boolean; hot: boolean }) {
+export function WirePath({ w, animate, hot, dim = false }: { w: Wire; animate: boolean; hot: boolean; dim?: boolean }) {
   const color = w.confidence === "unresolved" ? "var(--sx-warn-text)" : dirColor(w.dir);
   const style: CSSProperties = {
     fill: "none", stroke: color, strokeWidth: hot ? 2.2 : 1.3,
-    strokeOpacity: hot ? 1 : 0.62,
+    strokeOpacity: hot ? 1 : dim ? 0.14 : 0.62,
     strokeDasharray: DASH[w.confidence], strokeLinejoin: "round",
+    transition: "stroke-opacity 140ms ease, stroke-width 140ms ease",
   };
   const marker = `url(#sx-arrow-${w.dir})`;
   const draws = animate && w.confidence === "certain";

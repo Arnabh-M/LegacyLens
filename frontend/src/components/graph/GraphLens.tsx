@@ -1,7 +1,7 @@
 import cytoscape, { type Core, type ElementDefinition } from "cytoscape";
 import fcose from "cytoscape-fcose";
 import { LayoutGrid, Loader2, Maximize, Minus, Plus, RotateCcw } from "lucide-react";
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 import { useGraph, visibleEdges } from "../../store/graph";
 import { useFlash } from "../../store/flash";
@@ -64,13 +64,20 @@ export function GraphLens({ actions, insets, sx }: { actions: GraphActions; inse
   const hiddenRisk = useUiLayout((s) => s.hiddenRisk);
   const sxRef = useRef(sx);
   sxRef.current = sx;
+  const selectedRef = useRef(selected);
+  selectedRef.current = selected;
+  const hoveredRef = useRef<string | null>(null);
+  const [spotlighted, setSpotlighted] = useState(false);
   const edges = useMemo(
     () => visibleEdges({ view, edges: edgeMap, overviewEdges }), [view, edgeMap, overviewEdges]);
   // Schematic only: the left rail's Show / Risk filters hide items (never re-lays out).
   const classesFor = (n: VNode) => {
+    const base = nodeClasses(n);
+    const riskMax = typeof n.props.riskMax === "number" ? n.props.riskMax : 0;
+    const med = riskMax >= 40 && riskMax < 70 && !base.includes("high") && !base.includes("medium") ? " medium" : "";
     const off = sx && (hiddenTypes.includes(n.label)
       || (typeof n.props.riskBand === "string" && hiddenRisk.includes(n.props.riskBand as "low")));
-    return off ? `${nodeClasses(n)} sx-off` : nodeClasses(n);
+    return `${base}${med}${off ? " sx-off" : ""}`.trim();
   };
 
   // Create once.
@@ -89,12 +96,19 @@ export function GraphLens({ actions, insets, sx }: { actions: GraphActions; inse
     cy.on("dbltap", "node", (e) => void actions.toggle(e.target.id()));
     cy.on("tap", (e) => { if (e.target === cy) select(null); });
     cy.on("mouseover", "node", (e) => {
+      const nid = e.target.id();
+      hoveredRef.current = nid;
       e.target.addClass("hover");
       if (box.current) box.current.style.cursor = "pointer";
+      applySpotlight(cy, selectedRef.current, nid);
+      setSpotlighted(true);
     });
     cy.on("mouseout", "node", (e) => {
       e.target.removeClass("hover");
+      if (hoveredRef.current === e.target.id()) hoveredRef.current = null;
       if (box.current) box.current.style.cursor = "";
+      applySpotlight(cy, selectedRef.current, hoveredRef.current);
+      setSpotlighted(Boolean(hoveredRef.current || selectedRef.current));
     });
     cy.on("mouseover", "edge", (e) => e.target.addClass("hover"));
     cy.on("mouseout", "edge", (e) => e.target.removeClass("hover"));
@@ -146,10 +160,17 @@ export function GraphLens({ actions, insets, sx }: { actions: GraphActions; inse
       }
       cy.add(add);
     });
-    applySelection(cy, useGraph.getState().selected);
+    const selId = useGraph.getState().selected;
+    if (hoveredRef.current && cy.getElementById(hoveredRef.current).empty()) hoveredRef.current = null;
+    applySpotlight(cy, selId, hoveredRef.current);
+    setSpotlighted(Boolean(hoveredRef.current || selId));
   }, [view, edges, role, theme, sx, hiddenTypes, hiddenRisk]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  useEffect(() => { if (cyRef.current) applySelection(cyRef.current, selected); }, [selected]);
+  useEffect(() => {
+    if (!cyRef.current) return;
+    applySpotlight(cyRef.current, selected, hoveredRef.current);
+    setSpotlighted(Boolean(hoveredRef.current || selected));
+  }, [selected]);
 
   const flash = useFlash((s) => s.flash);
   useEffect(() => {
@@ -187,6 +208,22 @@ export function GraphLens({ actions, insets, sx }: { actions: GraphActions; inse
           </div>
         </div>
       )}
+      {spotlighted && (
+        <div
+          aria-hidden
+          className="pointer-events-none absolute bottom-4 left-4 z-10 flex items-center gap-3 rounded-full border border-line bg-surface/95 px-3 py-1.5 text-[11.5px] text-muted shadow-md backdrop-blur-sm"
+        >
+          <span className="inline-flex items-center gap-1.5">
+            <span className="h-2 w-2 rounded-full bg-[var(--sx-upstream,var(--ll-info))]" />
+            <span className="text-ink">Blue:</span> Upstream
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <span className="h-2 w-2 rounded-full bg-[var(--sx-warn-text,var(--ll-warn))]" />
+            <span className="text-ink">Amber:</span> Downstream
+          </span>
+          <span className="hidden border-l border-line pl-2.5 sm:inline">Double-click to open/close</span>
+        </div>
+      )}
       <div className="ll-panel absolute bottom-4 z-10 flex flex-col gap-1 p-1" style={{ right: insets.right + 16 }}>
         <ToolButton label="Zoom in" onClick={() => zoomBy(cyRef.current, 1.25)}><Plus className="h-4 w-4" /></ToolButton>
         <ToolButton label="Zoom out" onClick={() => zoomBy(cyRef.current, 0.8)}><Minus className="h-4 w-4" /></ToolButton>
@@ -212,18 +249,38 @@ function zoomBy(cy: Core | null, f: number) {
   cy.animate({ zoom: { level: cy.zoom() * f, position: { x: cy.width() / 2, y: cy.height() / 2 } } } as never, { duration: 150 });
 }
 
-/** Selected node + its direct links stand out; the rest fades back (groups never fade). */
-function applySelection(cy: Core, id: string | null) {
+/** Selected / hovered node + its 1-hop incoming (blue) & outgoing (amber) neighborhood stand out; the rest dims. */
+function applySpotlight(cy: Core, selectedId: string | null, hoveredId: string | null) {
   cy.batch(() => {
-    cy.elements().removeClass("sel near faded");
-    if (!id) return;
-    const el = cy.getElementById(id);
+    cy.elements().removeClass("sel near faded sx-dim sx-edge-in sx-edge-out");
+    if (selectedId) {
+      const selEl = cy.getElementById(selectedId);
+      if (selEl.nonempty()) selEl.addClass("sel").select();
+    }
+    const spotId = hoveredId ?? selectedId;
+    if (!spotId) return;
+    const el = cy.getElementById(spotId);
     if (el.empty()) return;
-    el.addClass("sel").select();
     const inside = el.descendants();
-    const near = el.closedNeighborhood().union(inside).union(inside.connectedEdges()).union(el.ancestors());
+    const scope = el.union(inside);
+    const allEdges = cy.edges();
+    const inEdges = allEdges.filter((e) => scope.has(e.target()) && !scope.has(e.source()));
+    const outEdges = allEdges.filter((e) => scope.has(e.source()) && !scope.has(e.target()));
+    const internalEdges = scope.connectedEdges().filter((e) => scope.has(e.source()) && scope.has(e.target()));
+    inEdges.addClass("sx-edge-in near");
+    outEdges.addClass("sx-edge-out near");
+    internalEdges.addClass("near");
+
+    const neighbors = inEdges.sources().union(outEdges.targets());
+    const near = scope
+      .union(neighbors)
+      .union(neighbors.ancestors())
+      .union(el.ancestors())
+      .union(inEdges)
+      .union(outEdges)
+      .union(internalEdges);
     near.addClass("near");
-    cy.elements().not(near).filter((x) => x.isEdge() || x.isChildless()).addClass("faded");
+    cy.elements().not(near).filter((x) => x.isEdge() || x.isChildless()).addClass("faded sx-dim");
   });
 }
 

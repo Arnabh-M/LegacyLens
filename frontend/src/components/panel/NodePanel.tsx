@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Check, Copy, Crosshair, FolderClosed, FolderOpen, MoreHorizontal, Network, ShieldCheck, Waypoints, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, Copy, Crosshair, FolderClosed, FolderOpen, FolderTree, MoreHorizontal, Network, ShieldCheck, Waypoints, X } from "lucide-react";
 
 import { errorText } from "../../api/client";
 import { api, qk } from "../../api/endpoints";
@@ -18,13 +18,13 @@ import { RecoveryGuide } from "../recovery/RecoveryGuide";
 import { Button } from "../ui/Button";
 import { Term } from "../ui/Term";
 import { Skeleton } from "../ui/Toaster";
-import { Neighbours } from "./Neighbours";
+import { Neighbours, classifyConnections, type ConnectionBucket } from "./Neighbours";
 import { RiskBadge, RiskBreakdown } from "./RiskBreakdown";
 import { SourceViewer } from "./SourceViewer";
 import { formatMcpContext } from "./mcp";
 import { summarize } from "./summary";
 
-type InspectorTab = "overview" | "source" | "properties";
+type InspectorTab = "overview" | "connections" | "source" | "properties";
 
 /** Strip leaked COBOL header copyright boilerplate at display time without modifying summary.ts. */
 function cleanSummary(text: string): string {
@@ -63,7 +63,14 @@ function Detail({ d, actions, onClose, hideClose }: { d: NodeDetail; actions: Gr
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
   const [tab, setTab] = useState<InspectorTab>("overview");
-  useEffect(() => { setTab("overview"); setMenuOpen(false); }, [d.node.id]);
+  const [connBucket, setConnBucket] = useState<ConnectionBucket>("all");
+  const nbQuery = useQuery({ queryKey: qk.neighbors(d.node.id), queryFn: () => api.neighbors(d.node.id, 60) });
+  const nb = useMemo(
+    () => classifyConnections(d.node.id, nbQuery.data?.nodes ?? [], nbQuery.data?.edges ?? []),
+    [nbQuery.data, d.node.id],
+  );
+  const connTotal = nbQuery.data?.totalAvailable ?? nb.total;
+  useEffect(() => { setTab("overview"); setConnBucket("all"); setMenuOpen(false); }, [d.node.id]);
   useEffect(() => {
     if (!menuOpen) return;
     const onDown = (e: MouseEvent) => { if (!menuRef.current?.contains(e.target as Node)) setMenuOpen(false); };
@@ -182,9 +189,10 @@ function Detail({ d, actions, onClose, hideClose }: { d: NodeDetail; actions: Gr
           )}
         </div>
 
-        <div role="tablist" aria-label="Inspector sections" className="mt-3 flex gap-4 border-t border-line/60 pt-1">
+        <div role="tablist" aria-label="Inspector sections" className="mt-3 flex gap-3.5 overflow-x-auto border-t border-line/60 pt-1">
           {([
             ["overview", "Overview"],
+            ["connections", "Connections"],
             ["source", "Source & Ops"],
             ["properties", "Properties"],
           ] as const).map(([idTab, label]) => {
@@ -195,12 +203,17 @@ function Detail({ d, actions, onClose, hideClose }: { d: NodeDetail; actions: Gr
                 type="button"
                 role="tab"
                 aria-selected={active}
-                onClick={() => setTab(idTab)}
-                className={`-mb-px inline-flex items-center gap-1.5 border-b-2 py-2 text-[12px] font-semibold transition-colors ${
+                onClick={() => { setTab(idTab); if (idTab === "connections") setConnBucket("all"); }}
+                className={`-mb-px inline-flex shrink-0 items-center gap-1.5 border-b-2 py-2 text-[12px] font-semibold transition-colors ${
                   active ? "border-accent text-ink" : "border-transparent text-muted hover:text-ink"
                 }`}
               >
                 {label}
+                {idTab === "connections" && connTotal > 0 && (
+                  <span className="inline-flex h-4 min-w-4 items-center justify-center rounded-full border border-line bg-raised px-1 font-mono text-[10px] text-ink">
+                    {connTotal}
+                  </span>
+                )}
                 {idTab === "source" && hasSourceOrOps && (
                   <span className="inline-flex h-4 min-w-4 items-center justify-center rounded-full border border-line bg-raised px-1 font-mono text-[10px] text-ink"
                     title="COBOL source or batch recovery data available">
@@ -250,8 +263,56 @@ function Detail({ d, actions, onClose, hideClose }: { d: NodeDetail; actions: Gr
               </section>
             )}
 
-            <Neighbours id={node.id} actions={actions} />
+            <section aria-label="Neighborhood summary" className="rounded-lg border border-line bg-raised/50 p-3">
+              <div className="mb-2 flex items-center justify-between gap-2">
+                <h3 className="ll-section !mb-0">Neighborhood</h3>
+                {connTotal > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => { setConnBucket("all"); setTab("connections"); }}
+                    className="text-[11.5px] font-medium text-muted hover:text-ink"
+                  >
+                    Explore all {connTotal} →
+                  </button>
+                )}
+              </div>
+              <div className="flex flex-wrap items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => { setConnBucket("upstream"); setTab("connections"); }}
+                  className="inline-flex items-center gap-1 rounded-md border border-info/30 bg-info/10 px-2.5 py-1 text-[11.5px] font-medium text-info transition-colors hover:border-info/60"
+                >
+                  <ArrowLeft className="h-3 w-3 shrink-0" aria-hidden />
+                  <span className="font-mono font-semibold">{nb.upstream.length}</span>
+                  <span>Upstream</span>
+                </button>
+                {nb.inside.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => { setConnBucket("inside"); setTab("connections"); }}
+                    className="inline-flex items-center gap-1 rounded-md border border-line bg-surface px-2.5 py-1 text-[11.5px] font-medium text-ink transition-colors hover:border-line-strong"
+                  >
+                    <FolderTree className="h-3 w-3 shrink-0 text-accent-text" aria-hidden />
+                    <span>Inside</span>
+                    <span className="font-mono font-semibold">({nb.inside.length})</span>
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => { setConnBucket("downstream"); setTab("connections"); }}
+                  className="inline-flex items-center gap-1 rounded-md border border-warn/30 bg-warn/10 px-2.5 py-1 text-[11.5px] font-medium text-warn transition-colors hover:border-warn/60"
+                >
+                  <span className="font-mono font-semibold">{nb.downstream.length}</span>
+                  <span>Downstream</span>
+                  <ArrowRight className="h-3 w-3 shrink-0" aria-hidden />
+                </button>
+              </div>
+            </section>
           </>
+        )}
+
+        {tab === "connections" && (
+          <Neighbours id={node.id} actions={actions} nodeLabel={node.label} initialBucket={connBucket} />
         )}
 
         {tab === "source" && (

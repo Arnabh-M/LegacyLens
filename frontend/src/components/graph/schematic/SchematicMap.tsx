@@ -46,6 +46,7 @@ export function SchematicMap(p: SchematicMapProps) {
   const placementRef = useRef<Placement | null>(null);
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const [hover, setHover] = useState<{ w: Wire; x: number; y: number; pinned: boolean } | null>(null);
+  const [hoverNode, setHoverNode] = useState<string | null>(null);
   const selected = useGraph((s) => s.selected);
   const role = useSession((s) => s.role) ?? "architect";
   const hiddenTypes = useUiLayout((s) => s.hiddenTypes);
@@ -54,7 +55,7 @@ export function SchematicMap(p: SchematicMapProps) {
   const flash = useFlash((s) => s.flash);
 
   // A new subject = a new drawing: forget rows, clusters and the pinned label.
-  useEffect(() => { placementRef.current = null; setExpanded(new Set()); setHover(null); }, [p.startId]);
+  useEffect(() => { placementRef.current = null; setExpanded(new Set()); setHover(null); setHoverNode(null); }, [p.startId]);
 
   const d = useMemo(() => {
     const out = draw({
@@ -214,6 +215,44 @@ export function SchematicMap(p: SchematicMapProps) {
     const r = svgRef.current?.getBoundingClientRect();
     setHover({ w, x: e.clientX - (r?.left ?? 0), y: e.clientY - (r?.top ?? 0), pinned });
   };
+  const spotId = hoverNode ?? (hover?.w ? null : selected);
+  const spotPath = useMemo(() => {
+    if (!spotId) return null;
+    const wireKeys = new Set<string>();
+    const nodeIds = new Set<string>([spotId]);
+    // Walk upstream (incoming edges) and downstream (outgoing edges) across visible swimlane wires.
+    const upQ = [spotId];
+    const upSeen = new Set<string>([spotId]);
+    while (upQ.length) {
+      const cur = upQ.shift()!;
+      for (const w of d.wires) {
+        if (w.edges.some((e) => e.target === cur)) {
+          wireKeys.add(w.key);
+          for (const e of w.edges) {
+            nodeIds.add(e.source);
+            nodeIds.add(e.target);
+            if (!upSeen.has(e.source)) { upSeen.add(e.source); upQ.push(e.source); }
+          }
+        }
+      }
+    }
+    const downQ = [spotId];
+    const downSeen = new Set<string>([spotId]);
+    while (downQ.length) {
+      const cur = downQ.shift()!;
+      for (const w of d.wires) {
+        if (w.edges.some((e) => e.source === cur)) {
+          wireKeys.add(w.key);
+          for (const e of w.edges) {
+            nodeIds.add(e.source);
+            nodeIds.add(e.target);
+            if (!downSeen.has(e.target)) { downSeen.add(e.target); downQ.push(e.target); }
+          }
+        }
+      }
+    }
+    return { wireKeys, nodeIds };
+  }, [spotId, d.wires]);
 
   return (
     <div className="sx-paper absolute inset-0 overflow-hidden" data-tour="map">
@@ -241,14 +280,15 @@ export function SchematicMap(p: SchematicMapProps) {
           </g>
           <g>
             {d.wires.map((w) => {
-              const hot = hover?.w.key === w.key || (selected !== null && w.edges.some((e) => e.source === selected || e.target === selected));
+              const hot = hover?.w.key === w.key || Boolean(spotPath?.wireKeys.has(w.key));
+              const dim = Boolean(hoverNode && spotPath && !spotPath.wireKeys.has(w.key));
               return (
                 <g key={w.key} data-sx-wire style={{ cursor: "pointer" }}
                   onPointerEnter={(e) => { if (!hover?.pinned) wireAt(w, e, false); }}
                   onPointerLeave={() => { if (!hover?.pinned) setHover(null); }}
                   onClick={(e) => wireAt(w, e, true)}>
                   <path d={w.d} style={{ fill: "none", stroke: "transparent", strokeWidth: 10 }} />
-                  <WirePath w={w} animate={!reduced()} hot={hot} />
+                  <WirePath w={w} animate={!reduced()} hot={hot} dim={dim} />
                 </g>
               );
             })}
@@ -257,10 +297,16 @@ export function SchematicMap(p: SchematicMapProps) {
             const n = b.id ? p.nodes[b.id] : undefined;
             const sel = Boolean(b.id && b.id === selected);
             const delay = Math.max(0, b.col - minCol) * 40;
+            const boxDim = flashed.size
+              ? Boolean(b.id && !flashed.has(b.id))
+              : Boolean(hoverNode && spotPath && (!b.id || !spotPath.nodeIds.has(b.id)));
+            const boxOpacity = flashed.size ? (boxDim ? 0.35 : 1) : (boxDim ? 0.22 : 1);
             return (
               <g key={b.key} data-sx-key={b.key} tabIndex={0} role="button" aria-label={label(b)} aria-pressed={b.kind === "node" ? sel : undefined}
                 aria-expanded={b.kind === "cluster" || b.kind === "chip" ? expanded.has(b.key) : undefined}
-                className="sx-in-fade" style={{ animationDelay: `${delay}ms`, cursor: "pointer", outline: "none", opacity: flashed.size && b.id && !flashed.has(b.id) ? 0.35 : 1 }}
+                className="sx-in-fade" style={{ animationDelay: `${delay}ms`, cursor: "pointer", outline: "none", opacity: boxOpacity, transition: "opacity 140ms ease" }}
+                onPointerEnter={() => { if (b.kind === "node" && b.id) setHoverNode(b.id); }}
+                onPointerLeave={() => { if (b.kind === "node" && b.id) setHoverNode((cur) => (cur === b.id ? null : cur)); }}
                 onClick={(e) => { e.stopPropagation(); activate(b); }}
                 onDoubleClick={(e) => { e.stopPropagation(); if (n && b.kind === "node") p.onDoubleTap?.(n); }}
                 onKeyDown={(e) => onKey(e, b)}>
