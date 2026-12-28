@@ -18,6 +18,8 @@ import { sxVars } from "../../../theme/schematic";
 import { AnswerDrawer } from "../../ask/AnswerDrawer";
 import { GraphLens } from "../../graph/GraphLens";
 import { useGraphActions } from "../../graph/useGraphActions";
+import { DataFlowExplorer } from "../../dataflow/DataFlowExplorer";
+import { useDataFlow } from "../../dataflow/store";
 import { LensView } from "../../lenses/LensView";
 import { ReportDialog } from "../../report/ExportMenu";
 import { OrphansAuditDialog } from "../../audit/OrphansAuditDialog";
@@ -59,6 +61,7 @@ export default function SxWorkspace({ onSwitchDb, onHome }: WorkspaceProps) {
   const answer = useAsk((s) => s.answer !== null);
   const lens = useLens((s) => s.lens);
   const selected = useGraph((s) => s.selected);
+  const flowOpen = useDataFlow((s) => s.open);
   const narrow = useNarrow();
   const [animating, setAnimating] = useState(false);
 
@@ -102,6 +105,19 @@ export default function SxWorkspace({ onSwitchDb, onHome }: WorkspaceProps) {
     if (selected) setPanel("right", true);
     else if (!pinned) setPanel("right", false);
   }, [selected]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Data flow owns the canvas and has its own side column: fold the details panel while it is open
+  // (one side panel at a time) and bring it back on the way out. The graph selection is untouched.
+  const detailsWasOpen = useRef(false);
+  useEffect(() => {
+    if (flowOpen) {
+      detailsWasOpen.current = !useUiLayout.getState().collapsed.right;
+      if (detailsWasOpen.current) setPanel("right", false);
+    } else if (detailsWasOpen.current) {
+      detailsWasOpen.current = false;
+      setPanel("right", true);
+    }
+  }, [flowOpen]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // [ ] \ toggle the rail, the details and the drawer.
   useEffect(() => {
@@ -159,8 +175,9 @@ export default function SxWorkspace({ onSwitchDb, onHome }: WorkspaceProps) {
                   {impact && <SxImpactCanvas />}
                   {!impact && answer && <SxAnswerCanvas />}
                   {lens !== "graph" && <div className="sx-in-fade absolute inset-0 z-[15]"><LensView lens={lens} box={NO_INSETS} /></div>}
-                  {collapsed.rail && !impact && !answer && lens === "graph" && <LegendButton />}
-                  {!impact && !answer && <TourChip />}
+                  {flowOpen && <DataFlowExplorer actions={actions} />}
+                  {collapsed.rail && !impact && !answer && lens === "graph" && !flowOpen && <LegendButton />}
+                  {!impact && !answer && !flowOpen && <TourChip />}
                   {narrow && !collapsed.right && (
                     <div className="absolute bottom-0 right-0 top-0 z-30 w-[340px] border-l-[1.5px] border-[var(--sx-ink)]">{rightPanel}</div>
                   )}

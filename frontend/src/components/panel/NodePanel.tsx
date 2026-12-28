@@ -9,6 +9,7 @@ import { useGraph } from "../../store/graph";
 import { useImpact } from "../../store/impact";
 import { useSession } from "../../store/session";
 import { LABELS, displayName } from "../../theme/labels";
+import { TraceDataFlowButton } from "../dataflow/DataFlowTab";
 import { ExplanationPanel } from "../explain/ExplanationPanel";
 import { isCompound } from "../graph/model";
 import { EXPANDABLE, type GraphActions } from "../graph/useGraphActions";
@@ -87,6 +88,7 @@ function Detail({ d, actions, onClose }: { d: NodeDetail; actions: GraphActions;
               <Waypoints className="h-3.5 w-3.5" /> {node.label === "Field" ? "What breaks if this changes?" : "Show impact"}
             </Button>
           )}
+          {node.label === "Field" && <TraceDataFlowButton fieldUid={node.id} />}
           <Button size="sm" tone="ghost" onClick={async () => {
             try {
               await navigator.clipboard.writeText(formatMcpContext(d));

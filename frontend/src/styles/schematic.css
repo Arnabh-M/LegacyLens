@@ -183,3 +183,10 @@
 .sx #lens-cards select:focus, .sx #lens-cards input:focus { border-color: var(--sx-brand); }
 /* Inputs in the top bar: the box's orange border is the focus signal, no second ring inside it. */
 .sx header input:focus-visible, .sx header textarea:focus-visible { outline: none !important; }
+
+/* Data Flow Explorer (components/dataflow): wires show keyboard focus as a heavier line and an ink
+   label frame (an SVG <g> has no useful outline box); its inputs use the box border as focus. */
+.sx [data-df-hit]:focus-visible { outline: none !important; }
+.sx [data-df-hit]:focus-visible .df-line { stroke-width: 2.8px !important; }
+.sx [data-df-hit]:focus-visible .df-label { stroke: var(--sx-ink) !important; stroke-width: 2px !important; }
+.sx .df-input:focus-visible { outline: none !important; }

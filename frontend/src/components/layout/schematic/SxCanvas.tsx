@@ -15,6 +15,8 @@ import { SchematicMap } from "../../graph/schematic/SchematicMap";
 import { startImpact } from "../../impact/start";
 import { HOME } from "../../role/home";
 import { DatasetBadge } from "../../ui/DatasetBadge";
+import { DataFlowTab } from "../../dataflow/DataFlowTab";
+import { useDataFlow } from "../../dataflow/store";
 import { useMenu } from "./SxTopBar";
 
 const LENS_LABEL: Record<LensId, string> = { graph: "Graph", table: "Table", matrix: "Matrix", lineage: "Lineage", cards: "Cards" };
@@ -25,11 +27,12 @@ export function SxLensBar() {
   const setLens = useLens((s) => s.setLens);
   const role = useSession((s) => s.role) ?? "architect";
   const suggested = HOME[role].lens === "graph" ? HOME[role].suggested : null;
+  const flowOpen = useDataFlow((s) => s.open);
   return (
     <div className="flex h-11 shrink-0 items-end justify-between gap-4 border-b border-[var(--sx-hairline)] bg-[var(--sx-surface)] px-5" data-tour="lenses">
       <div role="tablist" aria-label="Lenses" className="flex gap-5">
         {LENS_IDS.map((id, i) => {
-          const on = id === lens;
+          const on = id === lens && !flowOpen;
           return (
             <button key={id} type="button" role="tab" aria-selected={on} aria-controls={on && id !== "graph" ? `lens-${id}` : undefined}
               title={`${LENS_LABEL[id]} (${i + 1})${id === suggested ? " · suggested for your role" : ""}`} onClick={() => setLens(id)}
@@ -38,6 +41,7 @@ export function SxLensBar() {
             </button>
           );
         })}
+        <DataFlowTab />
       </div>
       <Crumbs />
     </div>
