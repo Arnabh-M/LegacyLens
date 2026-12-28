@@ -186,7 +186,7 @@
 
 /* Data Flow Explorer (components/dataflow): wires show keyboard focus as a heavier line and an ink
    label frame (an SVG <g> has no useful outline box); its inputs use the box border as focus. */
-.sx [data-df-hit]:focus-visible { outline: none !important; }
+.sx [data-df-hit]:focus, .sx [data-df-hit]:focus-visible { outline: none !important; }
 .sx [data-df-hit]:focus-visible .df-line { stroke-width: 2.8px !important; }
 .sx [data-df-hit]:focus-visible .df-label { stroke: var(--sx-ink) !important; stroke-width: 2px !important; }
 .sx .df-input:focus-visible { outline: none !important; }

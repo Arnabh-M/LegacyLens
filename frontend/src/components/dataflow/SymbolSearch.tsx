@@ -2,15 +2,9 @@ import { Loader2, Search } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 
 import { errorText } from "../../api/client";
-import { useDfSymbols } from "./api";
+import { useDebounced, useDfSymbols } from "./api";
 import { clashKeys, lineLabel } from "./model";
 import type { DfVariable } from "./types";
-
-function useDebounced<T>(value: T, ms: number): T {
-  const [v, setV] = useState(value);
-  useEffect(() => { const t = setTimeout(() => setV(value), ms); return () => clearTimeout(t); }, [value, ms]);
-  return v;
-}
 
 /**
  * Find a variable by name (and optionally program). Every result is one scoped declaration: the same

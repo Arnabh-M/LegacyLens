@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { useEffect, useState } from "react";
 
 import { request } from "../../api/client";
 import { useSession } from "../../store/session";
@@ -62,4 +63,11 @@ export function useDfCalls(program: string, enabled: boolean) {
     staleTime: 0, // the backend reconciles expert decisions on every request
     retry: false,
   });
+}
+
+/** The value after it has stopped changing for `ms` (search boxes: one request per pause, not per key). */
+export function useDebounced<T>(value: T, ms: number): T {
+  const [v, setV] = useState(value);
+  useEffect(() => { const t = setTimeout(() => setV(value), ms); return () => clearTimeout(t); }, [value, ms]);
+  return v;
 }

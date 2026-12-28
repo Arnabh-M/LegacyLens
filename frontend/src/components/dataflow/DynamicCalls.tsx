@@ -3,7 +3,7 @@ import { useState } from "react";
 
 import { errorText } from "../../api/client";
 import { startImpact } from "../impact/start";
-import { useDfCalls } from "./api";
+import { useDebounced, useDfCalls } from "./api";
 import { Statement } from "./Statement";
 import { callView, lineLabel } from "./model";
 import { useDataFlow } from "./store";
@@ -17,7 +17,7 @@ import type { DfCall, DfSite } from "./types";
 export function DynamicCalls({ program, onShowOnMap }: { program: string; onShowOnMap: (uid: string) => void }) {
   const [open, setOpen] = useState(false);
   const [pgm, setPgm] = useState(program);
-  const q = useDfCalls(pgm.trim().toUpperCase(), open);
+  const q = useDfCalls(useDebounced(pgm.trim().toUpperCase(), 300), open);
   return (
     <details className="border-b border-[var(--sx-hairline)] px-4 py-3" open={open} onToggle={(e) => setOpen(e.currentTarget.open)}>
       <summary className="sx-label cursor-pointer select-none">Dynamic calls</summary>

@@ -78,7 +78,7 @@
 
 ## 3. Verified Feature Status Matrix
 
-**Static analysis · Phases 1–3 complete.** Scoped statements, lightweight control flow, bounded reaching definitions, literal propagation, inferred dynamic targets, definition-linked tracing and simple MOVE capacity checks. See [analysis report](data/parser/analysis/README.md). CardDemo projection and read-only API available. Inter-program propagation and UI deferred.
+**Static analysis · Phases 1–3 complete.** Scoped statements, lightweight control flow, bounded reaching definitions, literal propagation, inferred dynamic targets, definition-linked tracing and simple MOVE capacity checks. See [analysis report](data/parser/analysis/README.md). CardDemo projection and read-only API available. **Phase 4 UI done:** Data Flow Explorer (`frontend/src/components/dataflow/`). Inter-program propagation deferred.
 
 | Feature | Status | Verified Evidence & Gaps |
 |---|---|---|
@@ -244,7 +244,7 @@ Frontend unchanged. GET /api/data-flow/summary checks availability. Under the sa
 - [x] **Item 9 — Visuals Polish (`LineageLens.tsx`):** Upgraded `LineageLens.tsx` (`lineage.ts`, `lineage.test.ts`, `styles/index.css` `.ll-flow-line`) into a living Sankey blueprint with stage headers/counts, vertical guides, full upstream+downstream chain spotlighting (`traceChain` / `traceLinkChain`), `pointerEvents="none"` animated flow overlay (honoring `prefers-reduced-motion`), cursor-anchored wheel zoom (`0.45x`–`2.2x`), drag-pan, `ResizeObserver`-aware `Fit`/`-`/`+`/`Flow` toolbar, permanently mounted readout bar, and dataset-aware 1-click `"Trace sample field lineage"` empty state (`ACCT-ID` / `CUST-ACCT-NO` preference). Verified: `frontend` `npm test` (27 files, 258 passed), `npm run lint`, and `npm run typecheck` all passed.
 
 - [x] **Phase 3 backend integration.** 2,400 variables, 2,114 flows, 28 calls, 18 potential truncations. Backend targeted pytest 83 passed, isolated rollback test 1 passed, backend Ruff and CardDemo demo_check --wait --no-perf passed. Five live examples verified.
+- [x] **Phase 4 Data Flow Explorer (frontend only, branch `feat/data-flow-explorer`).** "Data flow" tab in the schematic lens bar (`SxCanvas.tsx`), overlay mounted in `SxWorkspace.tsx`, "Trace Data Flow" on Field details (`NodePanel.tsx`), kill switch `VITE_DATA_FLOW_UI=false`. Scoped symbol search (program filter, ambiguity picker), up/down/both + depth 1–5 trace, deterministic left-to-right SVG route in the schematic style (not Cytoscape: matches the impact drawing), edge evidence with the backend's statement text, path highlighting from backend `paths` only, truncation ⚠ with capacities, dynamic calls (inferred / unresolved / incomplete / expert-first). Verified: frontend typecheck, lint, `npm test` (29 files, 277 passed, 14 new in `dataflow.test.ts`), production build; Demos A–E checked in Chrome on live CardDemo. A local database needs `scripts.enrich_flow --apply` once (Phase 3) before the explorer has data.
 **NEXT UP:**
-- **Static analysis follow-up, pending approval:** Integrate frontend tracing, call evidence and findings. Never infer execution feasibility from field-pair reachability alone.
 - **Teammate (parallel):** Items 2 & 3 (`data/`, `cobol_parser.py`, active dataset badge, `"DB2"` copy generalization).
 - **Next local session:** Pull teammate changes (`git pull origin main`) and run a targeted UI/UX polish pass (without colliding with Items 2 & 3).
