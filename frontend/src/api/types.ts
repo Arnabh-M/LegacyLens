@@ -61,6 +61,8 @@ export interface SchemaSummary {
   relationshipCount: number;
   gdsAvailable: boolean;
   communityMethod: string | null;
+  dataset?: string | null;
+  datasetLabel?: string | null;
 }
 
 export interface ConnectResponse { connected: boolean; database: string; schema: SchemaSummary }

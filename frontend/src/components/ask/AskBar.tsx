@@ -109,7 +109,7 @@ export function AskBar() {
           }`}
           style={{ outline: "none" }}
         />
-        {expanded && (text.trim() ? <span className="flex shrink-0 items-center gap-1 text-xs text-muted"><CornerDownLeft className="h-3.5 w-3.5" aria-hidden /> to ask</span> : <Kbd>A</Kbd>)}
+        {expanded && (text.trim() ? <span className="flex shrink-0 items-center gap-1 whitespace-nowrap text-xs text-muted"><CornerDownLeft className="h-3.5 w-3.5" aria-hidden /> to ask</span> : <Kbd>A</Kbd>)}
       </div>
       {showExamples && (
         <div className="ll-panel ll-enter absolute left-0 top-11 z-[60] w-[420px] max-w-[calc(100vw-2rem)] p-1.5">

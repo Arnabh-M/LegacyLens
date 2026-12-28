@@ -27,6 +27,7 @@ import type { Role } from "../../theme/labels";
 import { tokens } from "../../theme/tokens";
 import Particles from "../landing/Particles";
 import { Button } from "../ui/Button";
+import { DatasetBadge, formatDatasetLabel } from "../ui/DatasetBadge";
 import { Logo } from "../ui/Logo";
 import { Tech } from "../ui/TypeBadge";
 
@@ -155,7 +156,7 @@ export function ConnectScreen({ onDone, onHome }: { onDone: () => void; onHome?:
             See inside your legacy system <span className="text-accent-text">before you change it.</span>
           </h1>
           <p className="mt-4 max-w-xl text-base leading-relaxed text-muted">
-            Turn COBOL programs, copybooks, DB2 tables, and JCL jobs into a confidence-scored knowledge graph—so you
+            Turn COBOL programs, copybooks, data stores, and JCL jobs into a confidence-scored knowledge graph—so you
             know what breaks and what the parser couldn&apos;t prove.
           </p>
 
@@ -167,7 +168,7 @@ export function ConnectScreen({ onDone, onHome }: { onDone: () => void; onHome?:
               <div>
                 <span className="block font-semibold text-ink">Trace every dependency</span>
                 <span className="block text-sm text-muted">
-                  Programs, copybooks, DB2 tables, jobs and screens in one live Neo4j graph.
+                  Programs, copybooks, tables &amp; VSAM files, jobs and screens in one live Neo4j graph.
                 </span>
               </div>
             </li>
@@ -247,7 +248,9 @@ export function ConnectScreen({ onDone, onHome }: { onDone: () => void; onHome?:
                   <Play className="h-4 w-4 fill-current" aria-hidden />
                 )}
                 <span>Use the demo database</span>
-                <span className="font-medium opacity-80">· synthetic bank</span>
+                <span className="font-medium opacity-80">
+                  · {formatDatasetLabel(health.data?.dataset, health.data?.datasetLabel) ?? "synthetic bank"}
+                </span>
               </button>
 
               {/* Costume Rack Persona Selector */}
@@ -492,11 +495,12 @@ function Connected({ result, onDone, onBack }: { result: ConnectResponse; onDone
   const top = s.labels.filter((l) => !["System"].includes(l.name)).slice(0, 8);
   return (
     <div className="ll-enter">
-      <div className="flex items-center gap-2 text-ok">
+      <div className="flex flex-wrap items-center gap-2 text-ok">
         <CheckCircle2 className="h-5 w-5" aria-hidden />
         <h2 id="connect-title" className="text-xl font-bold text-ink">
           Connected
         </h2>
+        <DatasetBadge dataset={s.dataset} datasetLabel={s.datasetLabel} className="ml-auto" />
       </div>
       <p className="mt-2 text-sm text-muted">
         Database <span className="font-mono text-ink">{result.database}</span>: {fmt(s.nodeCount)} nodes,{" "}

@@ -27,8 +27,14 @@ export function summarize(node: Pick<GraphNode, "label" | "name" | "props">): st
       return `A shared record layout (${s(p.file) || node.name}) that programs COPY in. Changing a field in it can affect every program that includes it.`;
     case "Field":
       return `A data item in copybook ${s(p.copybook)}, declared ${s(p.pic) || "with a PIC clause"}${n(p.length) ? ` (${n(p.length)} characters)` : ""}.`;
-    case "Table":
-      return `A DB2 table in schema ${s(p.schema)}. Programs read and write it; check who writes it before changing its columns.`;
+    case "Table": {
+      const schema = s(p.schema).toUpperCase();
+      if (schema === "VSAM")
+        return "A VSAM dataset. Programs read and write it; check all writers before changing its record layout.";
+      if (schema === "FILE")
+        return "A sequential file dataset. Programs read and write it; check all writers before changing its record layout.";
+      return `A data store${schema ? ` (schema ${s(p.schema)})` : ""}. Programs read and write it; check who writes it before changing its columns.`;
+    }
     case "Column":
       return `Column ${node.name} of table ${s(p.table)}${s(p.type) ? `, type ${s(p.type)}` : ""}.`;
     case "BusinessRule":

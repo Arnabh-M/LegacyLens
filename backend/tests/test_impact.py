@@ -32,8 +32,15 @@ def events(client: TestClient, params: dict) -> list[tuple[str, dict]]:
     return out
 
 
+def _require_synthetic(client: TestClient) -> None:
+    ds = client.get("/api/health").json().get("dataset")
+    if ds != "synthetic":
+        pytest.skip(f"requires synthetic dataset (active: {ds!r})")
+
+
 # ------------------------------------------------------------------ field mode: the acceptance
 def test_field_impact_cust_acct_no_matches_the_demo_story(client: TestClient) -> None:
+    _require_synthetic(client)
     d = post(client, "/api/field-impact", FIELD)
     c = d["counts"]
     assert (c["programsUsing"], c["programsIncludeOnly"]) == (25, 5)

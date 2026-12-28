@@ -104,7 +104,8 @@ def tag_program(uses: bool, mode: str | None, change: ChangeType, pic: str | Non
 def tag_table_user(change: ChangeType, tables: list[str]) -> tuple[str, str]:
     t = ", ".join(tables)
     if change == "rename":
-        return "safe", f"Uses {t} only. Renaming the COBOL field leaves the DB2 column as it is."
+        return "safe", (f"Uses {t} only. Renaming the COBOL field leaves the stored column "
+                        f"as it is.")
     return "must_test", f"Reads or writes {t}, whose column changes with the field: test it."
 
 

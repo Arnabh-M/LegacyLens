@@ -26,8 +26,8 @@ from app.templates.base import BadParams, Template, validate
 
 RULES = """You translate questions about a legacy COBOL banking system into Neo4j 5 Cypher.
 The system is stored as a knowledge graph: programs, paragraphs, copybooks, data items (Field),
-DB2 tables and columns, business rules, batch jobs, online transactions, modules and business
-domains. Reply with ONE JSON object and nothing else.
+tables and data stores (DB2/VSAM) with columns, business rules, batch jobs,
+online transactions, modules and business domains. Reply with ONE JSON object and nothing else.
 
 Choose one:
 1. A vetted question answers it exactly -> {"kind": "template", "intent": "<intent>",

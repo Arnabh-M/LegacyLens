@@ -9,24 +9,33 @@ from fastapi.testclient import TestClient
 from app.db import cache, queries
 from scripts import walk as walk_module
 from scripts.perf import TARGETS, Timing
-from scripts.walk import STEPS, walk
+from scripts.walk import CARDDEMO_STEPS, STEPS, detect_dataset, walk
 
 
 def test_the_whole_demo_script_passes(client: TestClient) -> None:
+    ds = detect_dataset(client)
     # ai=True runs the explanation too: tests use the no-AI client, so it is rule-based here.
-    steps = walk(client, ai=True)
-    assert [s.name for s in steps] == [name for name, _ in STEPS]
+    steps = walk(client, ai=True, dataset=ds)
+    expected_steps = CARDDEMO_STEPS if ds == "carddemo" else STEPS
+    assert [s.name for s in steps] == [name for name, _ in expected_steps]
     failed = [(s.name, s.detail) for s in steps if s.status != "PASS"]
     assert not failed
     by = {s.name: s.detail for s in steps}
-    assert by["5 Blast radius"].startswith("25 programs, 3 tables, 6 rules, 4 jobs, 2 unresolved")
-    assert "every one cites evidence" in by["7 Explain"]
+    if ds == "carddemo":
+        assert "contract OK" in by["2 Schema contract"]
+    else:
+        assert by["5 Blast radius"].startswith(
+            "25 programs, 3 tables, 6 rules, 4 jobs, 2 unresolved"
+        )
+        assert "every one cites evidence" in by["7 Explain"]
 
 
 def test_a_failing_step_is_reported_and_the_walk_goes_on(
         client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
+    if detect_dataset(client) != "synthetic":
+        pytest.skip("synthetic walk failure check requires synthetic dataset")
     monkeypatch.setattr(walk_module, "QUESTION", "Which programs nobody calls?")
-    steps = {s.name: s for s in walk(client)}
+    steps = {s.name: s for s in walk(client, dataset="synthetic")}
     assert steps["4 Ask"].status == "FAIL" and "routed to" in steps["4 Ask"].detail
     assert steps["5 Blast radius"].status == "PASS"  # one failure doesn't hide the rest
 

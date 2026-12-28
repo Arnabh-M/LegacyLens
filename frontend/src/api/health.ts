@@ -11,6 +11,9 @@ export interface Health {
   warm: boolean;
   /** D-078: a hosted copy refuses writes, so "Verify as expert" is hidden there. */
   readOnly?: boolean;
+  /** Active dataset key ("synthetic" | "carddemo") and human-readable label. */
+  dataset?: string | null;
+  datasetLabel?: string | null;
 }
 
 export async function fetchHealth(): Promise<Health> {

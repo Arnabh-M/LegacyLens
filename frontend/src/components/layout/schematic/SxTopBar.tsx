@@ -24,27 +24,27 @@ export function SxTopBar({ actions, onSwitchDb, onHome, onPanel, onReset }: {
   const setTheme = useUiLayout((s) => s.setTheme);
   const theme = resolveSxTheme(pick);
   return (
-    <header className="relative z-30 flex h-14 shrink-0 items-center gap-2 border-b-2 border-[var(--sx-brand)] bg-[var(--sx-surface)] px-4">
+    <header className="relative z-30 flex h-14 shrink-0 items-center gap-2 border-b-2 border-[var(--sx-brand)] bg-[var(--sx-surface)] px-3 2xl:gap-3.5 2xl:px-4">
       <h1 className="sr-only">LegacyLens: explore the legacy system</h1>
-      <Wordmark onHome={onHome} />
-      <div className="flex min-w-0 flex-1 items-center gap-2 overflow-visible [&_[data-tour=ask]]:block">
+      <div className="shrink-0"><Wordmark onHome={onHome} /></div>
+      <div className="flex min-w-0 flex-1 items-center gap-2 overflow-visible [&_[data-tour=ask]]:block 2xl:gap-3">
         <SearchBox actions={actions} />
         <AskBar />
       </div>
       <RoleSeg />
       <div className="flex shrink-0 items-center divide-x divide-[var(--sx-hairline)] border border-[var(--sx-hairline)] bg-[var(--sx-surface)]">
-        <button type="button" className="sx-icon-btn !w-auto gap-1.5 border-0 px-2.5 text-xs font-medium"
+        <button type="button" className="sx-icon-btn !w-auto shrink-0 gap-1.5 whitespace-nowrap border-0 px-2.5 text-xs font-medium"
           title="Analyze PR diff (dry-run)" onClick={() => usePrDialog.getState().setOpen(true)}>
-          <GitPullRequest className="h-3.5 w-3.5" /> Analyze PR
+          <GitPullRequest className="h-3.5 w-3.5 shrink-0" aria-hidden /> Analyze PR
         </button>
-        <button type="button" className="sx-icon-btn !w-auto gap-1.5 border-0 px-2.5 text-xs font-medium"
+        <button type="button" className="sx-icon-btn !w-auto shrink-0 gap-1.5 whitespace-nowrap border-0 px-2.5 text-xs font-medium"
           title="Junk Finder & Compliance Audit Log" onClick={() => useAuditDialog.getState().openTo("orphans")}>
-          <ClipboardList className="h-3.5 w-3.5" /> Junk &amp; Audit
+          <ClipboardList className="h-3.5 w-3.5 shrink-0" aria-hidden /> Junk &amp; Audit
         </button>
       </div>
       <Status onSwitchDb={onSwitchDb} />
-      {devMode() && <QueryTime />}
-      <button type="button" className="sx-icon-btn" aria-label={`Switch to ${theme === "dark" ? "light" : "dark"} theme`} title="Theme"
+      {devMode() && <span className="hidden shrink-0 whitespace-nowrap 2xl:inline"><QueryTime /></span>}
+      <button type="button" className="sx-icon-btn shrink-0" aria-label={`Switch to ${theme === "dark" ? "light" : "dark"} theme`} title="Theme"
         onClick={() => setTheme(theme === "dark" ? "light" : "dark")}>
         {theme === "dark" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
       </button>
@@ -72,7 +72,8 @@ function RoleSeg() {
   return (
     <div role="radiogroup" aria-label="Role" className="sx-seg shrink-0" data-brand>
       {ROLES.map((r) => (
-        <button key={r.id} type="button" role="radio" aria-checked={r.id === role} title={r.wording} onClick={() => setRole(r.id)}>
+        <button key={r.id} type="button" role="radio" aria-checked={r.id === role} title={r.wording}
+          className="shrink-0 whitespace-nowrap" onClick={() => setRole(r.id)}>
           {r.id === "business" ? "Business" : r.title}
         </button>
       ))}
@@ -87,14 +88,16 @@ function Status({ onSwitchDb }: { onSwitchDb: () => void }) {
   return (
     <div ref={ref} className="relative shrink-0">
       <button type="button" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}
-        className="sx-mono flex items-center gap-2 text-[11px] text-[var(--sx-ink-muted)] hover:text-[var(--sx-ink)]">
-        <span className="inline-block h-2 w-2 bg-[var(--sx-ink)]" aria-hidden />
-        {conn.database} · {conn.schema.nodeCount.toLocaleString("en-US")} nodes<span className="sr-only">, connected</span>
+        className="sx-mono flex shrink-0 items-center gap-1.5 whitespace-nowrap text-[11px] text-[var(--sx-ink-muted)] hover:text-[var(--sx-ink)]">
+        <span className="inline-block h-2 w-2 shrink-0 bg-[var(--sx-ink)]" aria-hidden />
+        <span>{conn.database}</span>
+        <span className="hidden 2xl:inline">· {conn.schema.nodeCount.toLocaleString("en-US")} nodes</span>
+        <span className="sr-only">, connected</span>
       </button>
       {open && (
         <div role="menu" className="sx-menu right-0 top-8 w-64">
           <p className="px-2 py-1.5 text-[12px] text-[var(--sx-ink-muted)]">
-            Connected · {conn.schema.relationshipCount.toLocaleString("en-US")} relationships
+            Connected · {conn.schema.nodeCount.toLocaleString("en-US")} nodes · {conn.schema.relationshipCount.toLocaleString("en-US")} relationships
           </p>
           <button type="button" role="menuitem" onClick={onSwitchDb}>Switch database…</button>
         </div>
@@ -124,8 +127,8 @@ function PanelsMenu({ onPanel, onReset }: { onPanel: (id: PanelId) => void; onRe
     </button>
   );
   return (
-    <div ref={ref} className="relative">
-      <button type="button" className="sx-icon-btn" aria-haspopup="menu" aria-expanded={open} aria-label="Panels" title="Panels" onClick={() => setOpen(!open)}>
+    <div ref={ref} className="relative shrink-0">
+      <button type="button" className="sx-icon-btn shrink-0" aria-haspopup="menu" aria-expanded={open} aria-label="Panels" title="Panels" onClick={() => setOpen(!open)}>
         <PanelsTopLeft className="h-4 w-4" />
       </button>
       {open && (
@@ -153,8 +156,8 @@ function MoreMenu({ onSwitchDb, onHome, onReset }: { onSwitchDb: () => void; onH
     ...(onHome ? [["Back to the landing page", onHome] as [string, () => void]] : []),
   ];
   return (
-    <div ref={ref} className="relative">
-      <button type="button" className="sx-icon-btn" aria-haspopup="menu" aria-expanded={open} aria-label="More" title="More" onClick={() => setOpen(!open)}>
+    <div ref={ref} className="relative shrink-0">
+      <button type="button" className="sx-icon-btn shrink-0" aria-haspopup="menu" aria-expanded={open} aria-label="More" title="More" onClick={() => setOpen(!open)}>
         <MoreHorizontal className="h-4 w-4" />
       </button>
       {open && (

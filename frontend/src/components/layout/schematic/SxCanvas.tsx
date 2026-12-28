@@ -14,6 +14,7 @@ import { TAG } from "../../graph/schematic/nodes";
 import { SchematicMap } from "../../graph/schematic/SchematicMap";
 import { startImpact } from "../../impact/start";
 import { HOME } from "../../role/home";
+import { DatasetBadge } from "../../ui/DatasetBadge";
 import { useMenu } from "./SxTopBar";
 
 const LENS_LABEL: Record<LensId, string> = { graph: "Graph", table: "Table", matrix: "Matrix", lineage: "Lineage", cards: "Cards" };
@@ -48,6 +49,8 @@ function Crumbs() {
   const view = useGraph((s) => s.view);
   const selected = useGraph((s) => s.selected);
   const role = useSession((s) => s.role) ?? "architect";
+  const dataset = useSession((s) => s.connection?.schema.dataset);
+  const datasetLabel = useSession((s) => s.connection?.schema.datasetLabel);
   const count = Object.keys(view.nodes).length;
   const trail = selected && view.nodes[selected] ? [...ancestors(view, selected).reverse(), selected] : [];
   const go = (id: string | null) => {
@@ -69,7 +72,8 @@ function Crumbs() {
           </span>
         );
       })}
-      <span className="ml-3 whitespace-nowrap" title="The map never shows more than 150 items, so it stays readable">{count} / {NODE_CAP} on map</span>
+      <span className="ml-3 shrink-0 whitespace-nowrap" title="The map never shows more than 150 items, so it stays readable">{count} / {NODE_CAP} on map</span>
+      <DatasetBadge compact dataset={dataset} datasetLabel={datasetLabel} className="ml-2.5" />
     </nav>
   );
 }

@@ -65,6 +65,35 @@ def clamp_limit(limit: int) -> int:
     return max(1, min(limit, get_settings().max_limit))
 
 
+DATASET_LABELS = {
+    "synthetic": "Synthetic Demo Bank",
+    "carddemo": "AWS CardDemo (Real COBOL)",
+}
+
+
+def infer_dataset(source: str | None, name: str | None) -> tuple[str | None, str | None]:
+    """Resolve the active dataset key and display label from System node properties."""
+    src = (source or "").strip().lower()
+    if not src and name:
+        upper = name.upper()
+        if "CARDDEMO" in upper:
+            src = "carddemo"
+        elif "LEGACY-BANK" in upper:
+            src = "synthetic"
+        else:
+            src = name.strip().lower()
+    if not src:
+        return None, None
+    return src, DATASET_LABELS.get(src, name or src)
+
+
+async def active_dataset() -> tuple[str | None, str | None]:
+    rows = await run_read("MATCH (s:System) RETURN s.source AS source, s.name AS name LIMIT 1")
+    if not rows:
+        return None, None
+    return infer_dataset(rows[0].get("source"), rows[0].get("name"))
+
+
 # ---------------------------------------------------------------------------------- schema
 @cached(ttl=300)
 async def schema() -> SchemaSummary:
@@ -77,7 +106,12 @@ async def schema() -> SchemaSummary:
         gds = True
     except ClientError:
         gds = False
-    method = await run_read("MATCH (s:System) RETURN s.communityMethod AS m LIMIT 1")
+    method = await run_read(
+        "MATCH (s:System) RETURN s.communityMethod AS m, s.source AS source, s.name AS name LIMIT 1"
+    )
+    ds_key, ds_label = (
+        infer_dataset(method[0].get("source"), method[0].get("name")) if method else (None, None)
+    )
     return SchemaSummary(
         labels=[CountItem(**r) for r in labels],
         relationshipTypes=[CountItem(**r) for r in rels],
@@ -85,6 +119,8 @@ async def schema() -> SchemaSummary:
         relationshipCount=sum(r["count"] for r in rels),
         gdsAvailable=gds,
         communityMethod=method[0]["m"] if method else None,
+        dataset=ds_key,
+        datasetLabel=ds_label,
     )
 
 

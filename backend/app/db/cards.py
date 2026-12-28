@@ -119,8 +119,15 @@ def purpose(label: str, p: dict[str, Any]) -> str:
             return (f"Data item (level {p.get('level', '?')}), {pic}, "
                     f"in copybook {p.get('copybook', '?')}.")
         case "Table":
-            return f"DB2 table {p.get('schema', '?')}.{p.get('name')} in the " \
-                   f"{str(p.get('domain', '?')).capitalize()} area."
+            schema = str(p.get("schema", "")).strip()
+            upper = schema.upper()
+            area = str(p.get("domain", "?")).capitalize()
+            if upper == "VSAM":
+                return f"VSAM dataset {p.get('name')} in the {area} area."
+            if upper == "FILE":
+                return f"Sequential file {p.get('name')} in the {area} area."
+            prefix = f"{schema}." if schema else ""
+            return f"Table {prefix}{p.get('name')} in the {area} area."
         case "Column":
             return f"Column of table {p.get('table', '?')}, type {p.get('type', '?')}."
         case "Job":

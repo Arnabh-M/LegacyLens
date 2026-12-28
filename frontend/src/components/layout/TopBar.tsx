@@ -20,32 +20,34 @@ export function TopBar({ actions, onSwitchDb, onHome }: { actions: GraphActions;
   return (
     <header className="relative z-30 flex h-[60px] shrink-0 items-center gap-2.5 border-b border-line bg-surface px-4">
       <h1 className="sr-only">LegacyLens: explore the legacy system</h1>
-      {onHome ? (
-        <button
-          type="button"
-          onClick={onHome}
-          aria-label="Return to LegacyLens landing page"
-          title="Back to Landing Page"
-          className="rounded-lg text-left transition hover:opacity-85"
-        >
+      <div className="shrink-0">
+        {onHome ? (
+          <button
+            type="button"
+            onClick={onHome}
+            aria-label="Return to LegacyLens landing page"
+            title="Back to Landing Page"
+            className="rounded-lg text-left transition hover:opacity-85"
+          >
+            <Logo size={30} />
+          </button>
+        ) : (
           <Logo size={30} />
-        </button>
-      ) : (
-        <Logo size={30} />
-      )}
+        )}
+      </div>
       <div className="flex min-w-0 flex-1 items-center gap-2 overflow-visible">
         <SearchBox actions={actions} />
         <AskBar />
       </div>
       <div className="ml-auto flex shrink-0 items-center gap-2">
-        <div className="flex items-center divide-x divide-line overflow-hidden rounded-full border border-line bg-raised">
+        <div className="flex shrink-0 items-center divide-x divide-line overflow-hidden rounded-full border border-line bg-raised">
           <button type="button" onClick={() => usePrDialog.getState().setOpen(true)}
-            className="inline-flex h-8 items-center gap-1.5 px-3 text-xs font-medium text-ink hover:bg-surface">
-            <GitPullRequest className="h-3.5 w-3.5" /> Analyze PR
+            className="inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap px-3 text-xs font-medium text-ink hover:bg-surface">
+            <GitPullRequest className="h-3.5 w-3.5 shrink-0" aria-hidden /> Analyze PR
           </button>
           <button type="button" onClick={() => useAuditDialog.getState().openTo("orphans")}
-            className="inline-flex h-8 items-center gap-1.5 px-3 text-xs font-medium text-ink hover:bg-surface">
-            <ClipboardList className="h-3.5 w-3.5" /> Junk &amp; Audit
+            className="inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap px-3 text-xs font-medium text-ink hover:bg-surface">
+            <ClipboardList className="h-3.5 w-3.5 shrink-0" aria-hidden /> Junk &amp; Audit
           </button>
         </div>
         <RoleMenu />
@@ -64,7 +66,7 @@ export function TopBar({ actions, onSwitchDb, onHome }: { actions: GraphActions;
 function IconButton({ label, onClick, children }: { label: string; onClick: () => void; children: React.ReactNode }) {
   return (
     <button type="button" aria-label={label} title={label} onClick={onClick}
-      className="flex h-8 w-8 items-center justify-center rounded-full border border-line bg-raised text-muted hover:text-ink">
+      className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-line bg-raised text-muted hover:text-ink">
       {children}
     </button>
   );
@@ -92,8 +94,8 @@ function RoleMenu() {
   return (
     <div ref={ref} className="relative">
       <button type="button" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}
-        className="flex h-8 items-center gap-1.5 rounded-full border border-line bg-raised px-3 text-[13px] font-medium hover:border-line-strong">
-        <Icon className="h-3.5 w-3.5 text-accent-text" aria-hidden /> {cur.title} <ChevronDown className="h-3.5 w-3.5 text-muted" />
+        className="flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-line bg-raised px-3 text-[13px] font-medium hover:border-line-strong">
+        <Icon className="h-3.5 w-3.5 shrink-0 text-accent-text" aria-hidden /> {cur.title} <ChevronDown className="h-3.5 w-3.5 shrink-0 text-muted" />
       </button>
       {open && (
         <div role="menu" className="ll-panel ll-enter absolute right-0 top-10 w-72 p-1.5">
@@ -124,8 +126,8 @@ function ConnectionChip({ onSwitchDb }: { onSwitchDb: () => void }) {
   return (
     <div ref={ref} className="relative">
       <button type="button" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}
-        className="flex h-8 items-center gap-2 rounded-full border border-line bg-raised px-3 text-[13px] hover:border-line-strong">
-        <span className="h-2 w-2 rounded-full bg-ok" aria-hidden />
+        className="flex h-8 shrink-0 items-center gap-2 whitespace-nowrap rounded-full border border-line bg-raised px-3 text-[13px] hover:border-line-strong">
+        <span className="h-2 w-2 shrink-0 rounded-full bg-ok" aria-hidden />
         <span className="font-mono text-[12px]">{conn?.database ?? "neo4j"}</span>
         <span className="sr-only">connected</span>
       </button>
