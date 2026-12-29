@@ -22,6 +22,9 @@ import { Skeleton } from "../ui/Toaster";
 import { Neighbours, classifyConnections, type ConnectionBucket } from "./Neighbours";
 import { RiskBadge, RiskBreakdown } from "./RiskBreakdown";
 import { SourceViewer } from "./SourceViewer";
+import { useDfAvailable } from "../dataflow/api";
+import { DATA_FLOW_UI } from "../dataflow/store";
+import { UI_SCHEMATIC } from "../../theme/flags";
 import { formatMcpContext } from "./mcp";
 import { summarize } from "./summary";
 
@@ -91,13 +94,31 @@ function Detail({ d, actions, onClose, hideClose }: { d: NodeDetail; actions: Gr
   const hasSourceOrOps = Boolean(d.source) || node.label === "Job" || node.label === "Program";
   const sourceOpsCount = (d.source ? 1 : 0) + (node.label === "Job" || node.label === "Program" ? 1 : 0);
   const canImpact = TRACEABLE.has(node.label) && impactStart !== node.id;
+  const dfAvailable = useDfAvailable();
+  const canTraceVar = (node.label === "Field" || node.label === "Program") && DATA_FLOW_UI && UI_SCHEMATIC && dfAvailable;
+  const canToggleGroup = EXPANDABLE.has(node.label) && onMap && !impactOn;
   const showMapAction = () => {
     if (impactOn) { useImpact.getState().exit(); void actions.reveal(node.id); }
     else if (onMap) focusOn([node.id]);
     else void actions.reveal(node.id);
   };
   const mapActionLabel = impactOn || !onMap ? "Show on map" : "Focus";
-  const hasOverflow = (EXPANDABLE.has(node.label) && onMap && !impactOn) || !impactOn || canImpact;
+  // Promote the 2 highest-priority actions directly; everything else lives cleanly in the ... menu.
+  const primarySlot: "impact" | "group" | "map" = canImpact ? "impact" : canToggleGroup ? "group" : "map";
+  const secondarySlot: "trace" | "group" | "map" | null = canTraceVar
+    ? "trace"
+    : primarySlot === "impact"
+      ? (canToggleGroup ? "group" : "map")
+      : primarySlot === "group"
+        ? "map"
+        : null;
+  const copyMcp = async () => {
+    try {
+      await navigator.clipboard.writeText(formatMcpContext(d));
+      setMcpCopied(true);
+      window.setTimeout(() => setMcpCopied(false), 1800);
+    } catch { /* clipboard blocked */ }
+  };
   const summaryText = cleanSummary(summarize(node));
   const theme = useSession((s) => s.theme);
   const Icon = m.icon;
@@ -109,7 +130,7 @@ function Detail({ d, actions, onClose, hideClose }: { d: NodeDetail; actions: Gr
 
   return (
     <div key={node.id} className="sx-tab-in flex h-full min-h-0 flex-col">
-      <div className="shrink-0 border-b border-line bg-surface px-5 pt-4">
+      <div className="shrink-0 border-b border-line bg-surface px-4 pt-4">
         <header>
           <div className="flex items-center gap-2">
             <div className="flex flex-1 flex-wrap items-center gap-1.5">
@@ -132,85 +153,107 @@ function Detail({ d, actions, onClose, hideClose }: { d: NodeDetail; actions: Gr
           {where.length > 0 && <p className="mt-0.5 text-[12.5px] text-muted">{where.join(" › ")}</p>}
         </header>
 
-        <div className="mt-3 flex items-center gap-1.5">
-          {canImpact ? (
-            <Button size="sm" tone="primary" onClick={() => void startImpact(node.id)}
+        <div className="mt-3 flex w-full min-w-0 items-center gap-1.5">
+          {primarySlot === "impact" && (
+            <Button size="sm" tone="primary" className="shrink-0 whitespace-nowrap !px-2.5 !py-1.5 !text-xs" onClick={() => void startImpact(node.id)}
               title={node.label === "Field" ? "What breaks if this changes? (I)" : "Trace everything this could break (I)"}>
-              <Waypoints className="h-3.5 w-3.5" /> Show impact
-            </Button>
-          ) : (
-            <Button size="sm" tone="ghost" className="border border-line bg-raised" onClick={showMapAction}>
-              <Crosshair className="h-3.5 w-3.5" /> {mapActionLabel}
+              <Waypoints className="h-3.5 w-3.5 shrink-0" /> Show impact
             </Button>
           )}
-          {node.label === "Field" && <TraceDataFlowButton fieldUid={node.id} />}
-          <Button size="sm" tone="ghost" onClick={async () => {
-            try {
-              await navigator.clipboard.writeText(formatMcpContext(d));
-              setMcpCopied(true);
-              setTimeout(() => setMcpCopied(false), 1500);
-            } catch { /* clipboard blocked */ }
-          }}>
-            {mcpCopied ? <Check className="h-3.5 w-3.5 text-ok" /> : <Copy className="h-3.5 w-3.5" />}
-            {mcpCopied ? "Copied ✓" : "Copy MCP"}
-          </Button>
-          {hasOverflow && (
-            <div ref={menuRef} className="relative ml-auto">
-              <Button size="sm" tone="ghost" aria-haspopup="menu" aria-expanded={menuOpen}
-                aria-label="More node actions" title="More actions" onClick={() => setMenuOpen((v) => !v)}>
-                <MoreHorizontal className="h-4 w-4" />
-              </Button>
-              {menuOpen && (
-                <div role="menu" aria-label="Node actions"
-                  className="ll-panel sx-pop-in absolute right-0 top-9 z-40 w-48 border border-line-strong bg-surface p-1 shadow-lg">
-                  {EXPANDABLE.has(node.label) && onMap && !impactOn && (
-                    <button type="button" role="menuitem"
-                      onClick={() => { setMenuOpen(false); void actions.toggle(node.id); }}
-                      className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-[12.5px] text-ink hover:bg-raised">
-                      {open ? <FolderClosed className="h-3.5 w-3.5 shrink-0" /> : <FolderOpen className="h-3.5 w-3.5 shrink-0" />}
-                      {open ? "Close group" : "Open group"}
-                    </button>
-                  )}
-                  {!impactOn && (
-                    <button type="button" role="menuitem" disabled={!onMap}
-                      onClick={() => { setMenuOpen(false); void actions.showConnections(node.id); }}
-                      className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-[12.5px] text-ink hover:bg-raised disabled:opacity-45">
-                      <Network className="h-3.5 w-3.5 shrink-0" /> Show connections
-                    </button>
-                  )}
-                  {canImpact && (
-                    <button type="button" role="menuitem"
-                      onClick={() => { setMenuOpen(false); showMapAction(); }}
-                      className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-[12.5px] text-ink hover:bg-raised">
-                      <Crosshair className="h-3.5 w-3.5 shrink-0" /> {mapActionLabel}
-                    </button>
-                  )}
-                </div>
-              )}
-            </div>
+          {primarySlot === "group" && (
+            <Button size="sm" tone="primary" className="shrink-0 whitespace-nowrap !px-2.5 !py-1.5 !text-xs" onClick={() => void actions.toggle(node.id)}>
+              {open ? <FolderClosed className="h-3.5 w-3.5 shrink-0" /> : <FolderOpen className="h-3.5 w-3.5 shrink-0" />}
+              {open ? "Close group" : "Open group"}
+            </Button>
           )}
+          {primarySlot === "map" && (
+            <Button size="sm" tone="primary" className="shrink-0 whitespace-nowrap !px-2.5 !py-1.5 !text-xs" onClick={showMapAction}>
+              <Crosshair className="h-3.5 w-3.5 shrink-0" /> {mapActionLabel}
+            </Button>
+          )}
+
+          {secondarySlot === "trace" && node.label === "Field" && <TraceDataFlowButton fieldUid={node.id} />}
+          {secondarySlot === "trace" && node.label === "Program" && <TraceDataFlowButton programName={node.name} />}
+          {secondarySlot === "group" && (
+            <Button size="sm" tone="ghost" className="min-w-0 border border-line bg-raised !px-2 !py-1.5 !text-xs" onClick={() => void actions.toggle(node.id)}>
+              {open ? <FolderClosed className="h-3.5 w-3.5 shrink-0" /> : <FolderOpen className="h-3.5 w-3.5 shrink-0" />}
+              <span className="truncate">{open ? "Close group" : "Open group"}</span>
+            </Button>
+          )}
+          {secondarySlot === "map" && (
+            <Button size="sm" tone="ghost" className="min-w-0 border border-line bg-raised !px-2 !py-1.5 !text-xs" onClick={showMapAction}>
+              <Crosshair className="h-3.5 w-3.5 shrink-0" />
+              <span className="truncate">{mapActionLabel}</span>
+            </Button>
+          )}
+
+          <div ref={menuRef} className="relative ml-auto flex shrink-0 items-center gap-1">
+            {mcpCopied && (
+              <span role="status" aria-live="polite" className="inline-flex items-center gap-1 whitespace-nowrap text-[11.5px] font-medium text-ok">
+                <Check className="h-3.5 w-3.5 shrink-0" aria-hidden /> Copied
+              </span>
+            )}
+            <Button size="sm" tone="ghost" className="shrink-0 !px-2" aria-haspopup="menu" aria-expanded={menuOpen}
+              aria-label="More node actions" title="More actions" onClick={() => setMenuOpen((v) => !v)}>
+              <MoreHorizontal className="h-4 w-4" />
+            </Button>
+            {menuOpen && (
+              <div role="menu" aria-label="Node actions"
+                className="ll-panel sx-pop-in absolute right-0 top-9 z-40 w-52 border border-line-strong bg-surface p-1 shadow-lg">
+                {canToggleGroup && primarySlot !== "group" && secondarySlot !== "group" && (
+                  <button type="button" role="menuitem"
+                    onClick={() => { setMenuOpen(false); void actions.toggle(node.id); }}
+                    className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-[12.5px] text-ink hover:bg-raised">
+                    {open ? <FolderClosed className="h-3.5 w-3.5 shrink-0" /> : <FolderOpen className="h-3.5 w-3.5 shrink-0" />}
+                    {open ? "Close group" : "Open group"}
+                  </button>
+                )}
+                {!impactOn && (
+                  <button type="button" role="menuitem" disabled={!onMap}
+                    onClick={() => { setMenuOpen(false); void actions.showConnections(node.id); }}
+                    className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-[12.5px] text-ink hover:bg-raised disabled:opacity-45">
+                    <Network className="h-3.5 w-3.5 shrink-0" /> Show connections
+                  </button>
+                )}
+                {primarySlot !== "map" && secondarySlot !== "map" && (
+                  <button type="button" role="menuitem"
+                    onClick={() => { setMenuOpen(false); showMapAction(); }}
+                    className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-[12.5px] text-ink hover:bg-raised">
+                    <Crosshair className="h-3.5 w-3.5 shrink-0" /> {mapActionLabel}
+                  </button>
+                )}
+                <button type="button" role="menuitem"
+                  onClick={() => { setMenuOpen(false); void copyMcp(); }}
+                  className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-[12.5px] text-ink hover:bg-raised">
+                  <Copy className="h-3.5 w-3.5 shrink-0" /> Copy MCP Context
+                </button>
+              </div>
+            )}
+          </div>
         </div>
 
-        <div role="tablist" aria-label="Inspector sections" className="mt-3 flex gap-3.5 overflow-x-auto border-t border-line/60 pt-1">
+        <div role="tablist" aria-label="Inspector sections" className="mt-3 flex flex-nowrap items-center justify-between gap-1 border-t border-line/60 pt-1">
           {([
-            ["overview", "Overview"],
-            ["connections", "Connections"],
-            ["source", "Source & Ops"],
-            ["properties", "Properties"],
-          ] as const).map(([idTab, label]) => {
+            ["overview", "Overview", "Overview"],
+            ["connections", "Links", "Connections"],
+            ["source", "Source", "Source & Ops"],
+            ["properties", "Props", "Properties"],
+          ] as const).map(([idTab, label, fullTitle]) => {
             const active = tab === idTab;
             return (
               <button
                 key={idTab}
                 type="button"
                 role="tab"
+                title={fullTitle}
+                aria-label={fullTitle}
                 aria-selected={active}
                 onClick={() => { setTab(idTab); if (idTab === "connections") setConnBucket("all"); }}
-                className={`-mb-px inline-flex shrink-0 items-center gap-1.5 border-b-2 py-2 text-[12px] font-semibold transition-colors ${
+                className={`-mb-px inline-flex shrink-0 items-center gap-1 whitespace-nowrap border-b-2 px-1.5 py-2 text-[12px] font-semibold transition-colors ${
                   active ? "border-accent text-ink" : "border-transparent text-muted hover:text-ink"
                 }`}
               >
-                {label}
+                <span>{label}</span>
                 {idTab === "connections" && connTotal > 0 && (
                   <span className="inline-flex h-4 min-w-4 items-center justify-center rounded-full border border-line bg-raised px-1 font-mono text-[10px] text-ink">
                     {connTotal}
@@ -335,7 +378,7 @@ function Detail({ d, actions, onClose, hideClose }: { d: NodeDetail; actions: Gr
                 <span>legacylens-mcp Agent Safety Gate</span>
               </div>
               <p className="mt-1.5 leading-relaxed text-muted">
-                Use <b>Copy MCP</b> above to share grounded context with your IDE coding agent. Read-only tools
+                Use <b>… → Copy MCP Context</b> above to share grounded context with your IDE coding agent. Read-only tools
                 (<span className="font-mono">get_grounded_context</span>, <span className="font-mono">get_impact_and_blindspots</span>,{" "}
                 <span className="font-mono">check_change_gate</span>) automatically instruct agents to pause for human
                 verification on Tier 3 or unresolved calls.

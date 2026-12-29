@@ -22,7 +22,7 @@ import { AnswerDrawer } from "../../ask/AnswerDrawer";
 import { GraphLens } from "../../graph/GraphLens";
 import { useGraphActions } from "../../graph/useGraphActions";
 import { DataFlowExplorer } from "../../dataflow/DataFlowExplorer";
-import { useDataFlow } from "../../dataflow/store";
+import { DATA_FLOW_UI, defaultDfMode, useDataFlow } from "../../dataflow/store";
 import { LensView } from "../../lenses/LensView";
 import { ReportDialog } from "../../report/ExportMenu";
 import { OrphansAuditDialog } from "../../audit/OrphansAuditDialog";
@@ -32,6 +32,7 @@ import { Toaster } from "../../ui/Toaster";
 import { ConnectionBanner } from "../ConnectionBanner";
 import { ShortcutsDialog } from "../Chrome";
 import { useWorkspace, type WorkspaceProps } from "../Workspace";
+import { bucketCounts } from "../../impact/actions";
 import { QuickStartBar, SxAnswerCanvas, SxImpactCanvas, SxLensBar } from "./SxCanvas";
 import { SxImpactDrawer } from "./SxImpactDrawer";
 import { SxInterpretation } from "./SxInterpretation";
@@ -59,15 +60,20 @@ export default function SxWorkspace({ onSwitchDb, onHome }: WorkspaceProps) {
   const collapsed = useUiLayout((s) => s.collapsed);
   const layouts = useUiLayout.getState().layouts; // read once: the library owns sizes after mount
   const impact = useImpact((s) => s.params !== null);
+  const impactParams = useImpact((s) => s.params);
+  const impactResult = useImpact((s) => s.result);
+  const impactUnresolved = useImpact((s) => s.unresolved);
   const impactKey = useImpact((s) => s.params?.startId ?? null);
   const impactNodes = useImpact((s) => s.nodes);
   const answer = useAsk((s) => s.answer !== null);
   const answerNodes = useAsk((s) => s.map.nodes);
   const lens = useLens((s) => s.lens);
   const selected = useGraph((s) => s.selected);
-  const flowOpen = useDataFlow((s) => s.open);
   const viewNodes = useGraph((s) => s.view.nodes);
   const role = useSession((s) => s.role) ?? "architect";
+  const dfModePick = useDataFlow((s) => s.mode);
+  const dfMode = dfModePick ?? defaultDfMode(role);
+  const flowOpen = lens === "lineage" && DATA_FLOW_UI && dfMode === "trace";
   const hiddenFilters = useUiLayout((s) => s.hiddenTypes.length + s.hiddenConfidence.length + s.hiddenRisk.length);
   const narrow = useNarrow();
   const [animating, setAnimating] = useState(false);
@@ -88,7 +94,21 @@ export default function SxWorkspace({ onSwitchDb, onHome }: WorkspaceProps) {
     : null;
   const leftPeekLabel = hiddenFilters > 0 ? `Filters (${hiddenFilters})` : "Filters";
   const rightPeekLabel = selectedShort ?? "Details";
-  const bottomPeekLabel = drawerKind === "impact" ? "Action Plan" : "Answer";
+  const impactPreview = useMemo(() => {
+    if (!impactParams) return "Action Plan";
+    const parts: string[] = [`Impact: ${displayName(impactParams.startLabel, impactParams.startName, role)}`];
+    const plan = impactResult?.actions;
+    if (plan?.tier) parts.push(`Tier ${plan.tier.level}`);
+    if (plan) {
+      const c = bucketCounts(plan);
+      if (c.must_change > 0) parts.push(`${c.must_change} Change`);
+      if (c.must_test > 0) parts.push(`${c.must_test} Test`);
+      if (impactUnresolved.length > 0) parts.push(`${impactUnresolved.length} Blind Spot${impactUnresolved.length === 1 ? "" : "s"}`);
+      if (plan.totalLinks > 0) parts.push(`${plan.confidencePct}% certain`);
+    }
+    return parts.join(" · ");
+  }, [impactParams, impactResult, impactUnresolved.length, role]);
+  const bottomPeekLabel = drawerKind === "impact" ? impactPreview : "Answer";
 
   const railAutoHiddenRef = useRef(railAutoHidden);
   railAutoHiddenRef.current = railAutoHidden;
@@ -237,7 +257,6 @@ export default function SxWorkspace({ onSwitchDb, onHome }: WorkspaceProps) {
         Skip to the details panel
       </a>
       <SxTopBar actions={actions} onSwitchDb={onSwitchDb} onHome={onHome} onPanel={toggle} onReset={reset} />
-      <SxInterpretation />
       <Group orientation="horizontal" id="sx-h" className="min-h-0 flex-1" resizePreviewMode="separator"
         defaultLayout={layouts["sx-h"]} onLayoutChanged={save("sx-h")}>
         <Panel id="rail" panelRef={refs.rail} collapsible collapsedSize={0} minSize={180} maxSize={360} defaultSize={PANEL_DEFAULTS.rail}
@@ -257,8 +276,15 @@ export default function SxWorkspace({ onSwitchDb, onHome }: WorkspaceProps) {
                   <GraphLens actions={actions} insets={graphInsets} sx={theme} />
                   {impact && <SxImpactCanvas />}
                   {!impact && answer && <SxAnswerCanvas />}
-                  {lens !== "graph" && <div className="sx-in-fade absolute inset-0 z-[15]"><LensView lens={lens} box={NO_INSETS} /></div>}
-                  {flowOpen && <DataFlowExplorer actions={actions} />}
+                  {lens === "lineage" && (
+                    <div id="lens-lineage" role="tabpanel" aria-label="Data Flow" className="sx-in-fade absolute inset-0 z-[15] flex flex-col bg-[var(--sx-surface)]">
+                      {flowOpen
+                        ? <DataFlowExplorer actions={actions} embedded />
+                        : <LensView lens="lineage" box={NO_INSETS} hideHeader />}
+                    </div>
+                  )}
+                  {lens !== "graph" && lens !== "lineage" && <div className="sx-in-fade absolute inset-0 z-[15]"><LensView lens={lens} box={NO_INSETS} /></div>}
+                  <SxInterpretation />
                   {!railAutoHidden && !flowOpen && (
                     <EdgeArrowTab
                       side="left"
@@ -277,15 +303,16 @@ export default function SxWorkspace({ onSwitchDb, onHome }: WorkspaceProps) {
                     peekLabel={rightPeekLabel}
                     title="Details ]"
                     ariaLabel={rightShut ? "Show Details ]" : "Hide Details ]"}
-                    className={narrow && !rightShut ? "right-[340px] z-30" : undefined}
+                    className={narrow && !rightShut ? "right-[360px] z-30" : undefined}
                     onClick={() => toggle("right")}
                   />
                   {drawerKind && (
                     <EdgeArrowTab
                       side="bottom"
                       open={!collapsed.drawer}
+                      dot={drawerKind === "impact" && collapsed.drawer}
                       peekLabel={bottomPeekLabel}
-                      title={'Toggle drawer \\'}
+                      title={drawerKind === "impact" ? "Show impact details \\" : "Toggle drawer \\"}
                       ariaLabel={collapsed.drawer ? "Expand drawer \\" : "Collapse drawer \\"}
                       onClick={() => toggle("drawer")}
                     />
@@ -294,19 +321,31 @@ export default function SxWorkspace({ onSwitchDb, onHome }: WorkspaceProps) {
                     <QuickStartBar onDismiss={() => setQuickDismissed(true)} />
                   )}
                   {narrow && !rightShut && (
-                    <div className="absolute bottom-0 right-0 top-0 z-30 w-[340px] border-l border-[var(--sx-hairline)]">{rightPanel}</div>
+                    <div className="absolute bottom-0 right-0 top-0 z-30 w-[360px] border-l border-[var(--sx-hairline)]">{rightPanel}</div>
                   )}
                   <ConnectionBanner />
                 </main>
               </div>
             </Panel>
-            {drawerKind && <Separator className="sx-sep" aria-label="Resize the drawer" />}
             {drawerKind && (
-              <Panel id="drawer" panelRef={refs.drawer} collapsible collapsedSize={52}
-                minSize={drawerKind === "answer" ? 120 : 200} maxSize="65%"
+              <Separator
+                className={drawerKind === "impact" && collapsed.drawer ? "hidden" : "sx-sep"}
+                disabled={drawerKind === "impact" && collapsed.drawer}
+                aria-label="Resize the drawer"
+              />
+            )}
+            {drawerKind && (
+              <Panel
+                id="drawer"
+                panelRef={refs.drawer}
+                collapsible
+                collapsedSize={drawerKind === "impact" ? 0 : 52}
+                minSize={drawerKind === "answer" ? 120 : 200}
+                maxSize="65%"
                 defaultSize={drawerKind === "answer" ? 260 : 320}
-                onResize={onPanelResize("drawer", 52)}>
-                <div className="h-full border-t border-[var(--sx-hairline)]">
+                onResize={onPanelResize("drawer", drawerKind === "impact" ? 0 : 52)}
+              >
+                <div className={drawerKind === "impact" && collapsed.drawer ? "hidden" : "h-full border-t border-[var(--sx-hairline)]"}>
                   {drawerKind === "impact"
                     ? <SxImpactDrawer collapsed={collapsed.drawer} onToggle={() => toggle("drawer")} onExpand={expandImpactDrawer} />
                     : <div className="sx-drawer-host relative h-full"><AnswerDrawer left={0} right={0} height={0} open={!collapsed.drawer} onToggle={() => toggle("drawer")} /></div>}
@@ -384,7 +423,9 @@ function EdgeArrowTab({ side, open, onClick, title, ariaLabel, peekLabel, dot = 
       {dot && !open && (
         <span
           aria-hidden
-          className={`absolute top-1.5 h-1.5 w-1.5 rounded-full bg-[var(--sx-brand)] ${side === "left" ? "left-1.5" : "right-1.5"}`}
+          className={`absolute h-1.5 w-1.5 rounded-full bg-[var(--sx-brand)] ${
+            side === "bottom" ? "right-1.5 top-1.5" : side === "left" ? "left-1.5 top-1.5" : "right-1.5 top-1.5"
+          }`}
         />
       )}
     </button>

@@ -15,13 +15,15 @@ import { safeStorage } from "./session";
 export type PanelId = "rail" | "right" | "drawer";
 export type Sizes = Record<string, number>; // Panel id -> % of its group (the library's Layout)
 
-export const PANEL_DEFAULTS = { rail: 208, right: 340, drawer: 270 } as const;
+export const PANEL_DEFAULTS = { rail: 208, right: 360, drawer: 270 } as const;
 
 interface UiLayoutState {
   /** null = follow the OS (prefers-color-scheme), else the user's pick. */
   theme: ThemeName | null;
   collapsed: Record<PanelId, boolean>;
   interpFolded: boolean;
+  /** Show inline <kbd> shortcut hints in chrome (default false for clean UI). */
+  showShortcutHints: boolean;
   /** Saved Group layouts, by group id. */
   layouts: Record<string, Sizes>;
   /** Map filters (left rail "Show", "Edge confidence", "Risk"): what is hidden. */
@@ -31,6 +33,7 @@ interface UiLayoutState {
   setTheme: (t: ThemeName) => void;
   setCollapsed: (id: PanelId, v: boolean) => void;
   setInterpFolded: (v: boolean) => void;
+  setShowShortcutHints: (v: boolean) => void;
   saveLayout: (group: string, sizes: Sizes) => void;
   toggleType: (l: NodeLabel) => void;
   toggleConfidence: (c: "certain" | "inferred" | "unresolved") => void;
@@ -54,6 +57,7 @@ export const useUiLayout = create<UiLayoutState>()(
       theme: null,
       collapsed: initialCollapsed(),
       interpFolded: false,
+      showShortcutHints: false,
       layouts: {},
       hiddenTypes: [],
       hiddenConfidence: [],
@@ -61,6 +65,7 @@ export const useUiLayout = create<UiLayoutState>()(
       setTheme: (theme) => set({ theme }),
       setCollapsed: (id, v) => { if (get().collapsed[id] !== v) set({ collapsed: { ...get().collapsed, [id]: v } }); },
       setInterpFolded: (interpFolded) => set({ interpFolded }),
+      setShowShortcutHints: (showShortcutHints) => set({ showShortcutHints }),
       saveLayout: (group, sizes) => set({ layouts: { ...get().layouts, [group]: sizes } }),
       toggleType: (l) => set({ hiddenTypes: flip(get().hiddenTypes, l) }),
       toggleConfidence: (c) => set({ hiddenConfidence: flip(get().hiddenConfidence, c) }),
@@ -76,7 +81,8 @@ export const useUiLayout = create<UiLayoutState>()(
       // An old or corrupt value falls back to the defaults.
       migrate: () => ({}) as never,
       partialize: (s) => ({
-        theme: s.theme, collapsed: s.collapsed, interpFolded: s.interpFolded, layouts: s.layouts,
+        theme: s.theme, collapsed: s.collapsed, interpFolded: s.interpFolded,
+        showShortcutHints: s.showShortcutHints, layouts: s.layouts,
         hiddenTypes: s.hiddenTypes, hiddenConfidence: s.hiddenConfidence, hiddenRisk: s.hiddenRisk,
       }),
     },

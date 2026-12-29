@@ -3,6 +3,7 @@ import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "re
 
 import { useAsk } from "../../store/ask";
 import { useGraph } from "../../store/graph";
+import { useUiLayout } from "../../store/uiLayout";
 import { Kbd } from "../ui/TypeBadge";
 import { SYNTHETIC_EXAMPLES, examplesForNodes } from "./askExamples";
 
@@ -72,6 +73,7 @@ export function AskBar({ variant = "default" }: { variant?: "default" | "unified
     inputRef.current?.blur();
     void ask(q);
   };
+  const showHints = useUiLayout((s) => s.showShortcutHints);
   const showExamples = open && !text.trim();
   const expanded = hovered || focused || text.trim().length > 0;
   const editing = focused;
@@ -181,7 +183,7 @@ export function AskBar({ variant = "default" }: { variant?: "default" | "unified
               </span>
             )}
             {!expanded && !editing && !unified && <span className="text-xs font-semibold text-ink">Ask</span>}
-            {!expanded && !editing && !unified && <Kbd>⌘K</Kbd>}
+            {showHints && !expanded && !editing && !unified && <Kbd>⌘K</Kbd>}
             <textarea
               ref={inputRef}
               id={ASK_ID}
@@ -204,8 +206,8 @@ export function AskBar({ variant = "default" }: { variant?: "default" | "unified
               } ${editing ? "overflow-y-auto" : "overflow-hidden whitespace-nowrap text-ellipsis"}`}
               style={{ outline: "none", height: 22 }}
             />
-            {!editing && unified && <Kbd>⌘K</Kbd>}
-            {!unified && expanded && !editing && (text.trim() ? <span className="flex shrink-0 items-center gap-1 whitespace-nowrap text-xs text-muted"><CornerDownLeft className="h-3.5 w-3.5" aria-hidden /> to ask</span> : <Kbd>A</Kbd>)}
+            {showHints && !editing && unified && <Kbd>⌘K</Kbd>}
+            {!unified && expanded && !editing && (text.trim() ? <span className="flex shrink-0 items-center gap-1 whitespace-nowrap text-xs text-muted"><CornerDownLeft className="h-3.5 w-3.5" aria-hidden /> to ask</span> : showHints ? <Kbd>A</Kbd> : null)}
             {editing && (
               <button
                 type="button"
@@ -217,7 +219,7 @@ export function AskBar({ variant = "default" }: { variant?: "default" | "unified
                 Ask <CornerDownLeft className="h-3 w-3" aria-hidden />
               </button>
             )}
-            {editing && (
+            {showHints && editing && (
               <p className="basis-full border-t border-line pt-1.5 text-[11px] text-muted">
                 <Kbd>Enter</Kbd> to ask · <Kbd>Shift</Kbd>+<Kbd>Enter</Kbd> new line · <Kbd>Esc</Kbd> close
               </p>

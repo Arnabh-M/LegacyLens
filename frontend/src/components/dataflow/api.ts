@@ -10,7 +10,7 @@ import type { DfCalls, DfDirection, DfFindings, DfSummary, DfSymbols, DfTrace } 
 
 export const dfApi = {
   summary: () => request<DfSummary>("/data-flow/summary"),
-  symbols: (p: { q?: string; program?: string; fieldUid?: string; limit?: number }, signal?: AbortSignal) =>
+  symbols: (p: { q?: string; program?: string; fieldUid?: string; limit?: number; offset?: number }, signal?: AbortSignal) =>
     request<DfSymbols>("/data-flow/symbols", { params: { limit: 20, ...p }, signal }),
   trace: (id: string, direction: DfDirection, depth: number, limit = 30) =>
     request<DfTrace>("/data-flow/trace", { params: { id, direction, depth, limit }, timeoutMs: 20_000 }),
@@ -38,6 +38,17 @@ export function useDfSymbols(q: string, program: string, enabled: boolean) {
     queryKey: ["df", db, "symbols", q, program],
     queryFn: ({ signal }) => dfApi.symbols({ q: q || undefined, program: program || undefined }, signal),
     enabled: enabled && (q.length >= 2 || program.length >= 2),
+    staleTime: 60_000,
+    retry: false,
+  });
+}
+
+export function useDfProgramSymbols(program: string | null, offset: number, enabled: boolean) {
+  const db = useDbKey();
+  return useQuery({
+    queryKey: ["df", db, "program-symbols", program, offset],
+    queryFn: ({ signal }) => dfApi.symbols({ program: program!, limit: 100, offset }, signal),
+    enabled: enabled && Boolean(program),
     staleTime: 60_000,
     retry: false,
   });

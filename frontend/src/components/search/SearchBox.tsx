@@ -8,6 +8,7 @@ import type { SearchHit } from "../../api/types";
 import { useSession } from "../../store/session";
 import { LABELS, displayName, namesFor } from "../../theme/labels";
 import type { GraphActions } from "../graph/useGraphActions";
+import { useUiLayout } from "../../store/uiLayout";
 import { Kbd, Tech } from "../ui/TypeBadge";
 
 export const SEARCH_ID = "ll-search";
@@ -77,6 +78,7 @@ export function SearchBox({ actions, variant = "default" }: { actions: GraphActi
   };
 
   const show = open && q.length >= 2;
+  const showHints = useUiLayout((s) => s.showShortcutHints);
   const unified = variant === "unified";
   const expanded = unified ? focused : hovered || focused || text.trim().length > 0;
 
@@ -91,7 +93,7 @@ export function SearchBox({ actions, variant = "default" }: { actions: GraphActi
           className="inline-flex h-7 items-center gap-1.5 rounded-md px-2 text-xs text-muted hover:bg-surface hover:text-ink"
         >
           <Search className="h-3.5 w-3.5 shrink-0" aria-hidden />
-          <Kbd>/</Kbd>
+          {showHints && <Kbd>/</Kbd>}
         </button>
         <div
           className={
@@ -123,7 +125,7 @@ export function SearchBox({ actions, variant = "default" }: { actions: GraphActi
               className="h-full min-w-0 flex-1 bg-transparent text-[13px] text-ink outline-none placeholder:text-muted"
               style={{ outline: "none" }}
             />
-            <Kbd>Esc</Kbd>
+            {showHints && <Kbd>Esc</Kbd>}
           </div>
           {show && (
             <div className="mt-1.5 max-h-[60vh] overflow-y-auto pt-1">
@@ -194,7 +196,7 @@ export function SearchBox({ actions, variant = "default" }: { actions: GraphActi
           }`}
           style={{ outline: "none" }}
         />
-        {expanded && <Kbd>/</Kbd>}
+        {showHints && expanded && <Kbd>/</Kbd>}
       </div>
       {show && (
         <div className="ll-panel ll-enter absolute left-0 top-11 z-[60] w-[440px] max-w-[calc(100vw-2rem)] p-1.5">
@@ -221,7 +223,7 @@ export function SearchBox({ actions, variant = "default" }: { actions: GraphActi
               );
             })}
           </ul>
-          {hits.length > 0 && (
+          {showHints && hits.length > 0 && (
             <p className="mt-1 border-t border-line px-3 pb-1 pt-2 text-xs text-muted">
               <Kbd>↑</Kbd> <Kbd>↓</Kbd> to move · <Kbd>Enter</Kbd> to show it on the map · tolerates one typo
             </p>

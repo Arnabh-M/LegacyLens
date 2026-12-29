@@ -166,6 +166,16 @@ const PANELS: { id: PanelId; label: string; key: string }[] = [
   { id: "drawer", label: "Bottom drawer", key: "\\" },
 ];
 
+const SHORTCUT_REF: [string, string][] = [
+  ["Search", "/"],
+  ["Ask AI", "⌘K / A"],
+  ["Lenses", "1–5"],
+  ["Filters / Details", "[ / ]"],
+  ["Toggle drawer", "\\"],
+  ["Show impact", "I"],
+  ["Fit view", "F"],
+];
+
 function SettingsMenu({ onPanel, onSwitchDb, onHome, onReset }: {
   onPanel: (id: PanelId) => void; onSwitchDb: () => void; onHome?: () => void; onReset: () => void;
 }) {
@@ -174,6 +184,8 @@ function SettingsMenu({ onPanel, onSwitchDb, onHome, onReset }: {
   const theme = resolveSxTheme(pick);
   const collapsed = useUiLayout((s) => s.collapsed);
   const folded = useUiLayout((s) => s.interpFolded);
+  const showHints = useUiLayout((s) => s.showShortcutHints);
+  const setShowHints = useUiLayout((s) => s.setShowShortcutHints);
   const lens = useLens((s) => s.lens);
   const impact = useImpact((s) => s.params !== null);
   const answer = useAsk((s) => s.answer !== null);
@@ -188,18 +200,18 @@ function SettingsMenu({ onPanel, onSwitchDb, onHome, onReset }: {
         {on && !disabled && <span className="h-2 w-2 rounded-[1px] bg-[var(--sx-brand)]" />}
       </span>
       <span className="flex-1">{label}</span>
-      {key && <kbd className="sx-mono text-[11px] text-[var(--sx-ink-muted)]">{key}</kbd>}
+      {showHints && key && <kbd className="sx-mono text-[11px] text-[var(--sx-ink-muted)]">{key}</kbd>}
     </button>
   );
 
   return (
     <div ref={ref} className="relative shrink-0">
       <button type="button" className="sx-icon-btn shrink-0" aria-haspopup="menu" aria-expanded={open}
-        aria-label="Workspace settings" title="Theme, panels, tour & shortcuts" onClick={() => setOpen(!open)}>
+        aria-label="Workspace settings" title="Theme, panels, accessibility & shortcuts" onClick={() => setOpen(!open)}>
         <Settings className="h-4 w-4" />
       </button>
       {open && (
-        <div role="menu" aria-label="Workspace settings" className="sx-menu right-0 top-10 w-64">
+        <div role="menu" aria-label="Workspace settings" className="sx-menu right-0 top-10 max-h-[80vh] w-72 overflow-y-auto">
           <button type="button" role="menuitem" onClick={() => { setTheme(theme === "dark" ? "light" : "dark"); }}>
             {theme === "dark" ? <Sun className="h-3.5 w-3.5 text-[var(--sx-ink-muted)]" aria-hidden /> : <Moon className="h-3.5 w-3.5 text-[var(--sx-ink-muted)]" aria-hidden />}
             <span className="flex-1">Switch to {theme === "dark" ? "light" : "dark"} theme</span>
@@ -212,8 +224,24 @@ function SettingsMenu({ onPanel, onSwitchDb, onHome, onReset }: {
           })}
           {item("Question strip, full", !folded, () => useUiLayout.getState().setInterpFolded(!folded))}
           <div className="my-1 border-t border-[var(--sx-hairline)]" />
+          <p className="sx-label px-2 pb-1 pt-1">Accessibility</p>
+          {item("Show keyboard shortcut hints", showHints, () => setShowHints(!showHints))}
+          <div className="mx-2 my-1 rounded-md border border-[var(--sx-line-subtle)] bg-[var(--sx-surface-alt)] px-2.5 py-2" role="presentation">
+            <p className="mb-1.5 text-[11px] font-semibold text-[var(--sx-ink)]">Keyboard shortcuts</p>
+            <dl className="grid gap-1 text-[11.5px]">
+              {SHORTCUT_REF.map(([what, keys]) => (
+                <div key={what} className="flex items-center justify-between gap-2">
+                  <dt className="text-[var(--sx-ink-muted)]">{what}</dt>
+                  <dd className="sx-mono shrink-0 text-[11px] text-[var(--sx-ink)]">{keys}</dd>
+                </div>
+              ))}
+            </dl>
+          </div>
+          <button type="button" role="menuitem" onClick={() => { setOpen(false); useUi.getState().setShortcutsOpen(true); }}>
+            All keyboard shortcuts…
+          </button>
+          <div className="my-1 border-t border-[var(--sx-hairline)]" />
           <button type="button" role="menuitem" onClick={() => { setOpen(false); useTour.getState().open(1); }}>Take the 60-second tour</button>
-          <button type="button" role="menuitem" onClick={() => { setOpen(false); useUi.getState().setShortcutsOpen(true); }}>Keyboard shortcuts (?)</button>
           <button type="button" role="menuitem" onClick={() => { setOpen(false); onReset(); }}>Reset layout</button>
           <button type="button" role="menuitem" onClick={() => { setOpen(false); onSwitchDb(); }}>Switch database…</button>
           {onHome && <button type="button" role="menuitem" onClick={() => { setOpen(false); onHome(); }}>Back to landing page</button>}

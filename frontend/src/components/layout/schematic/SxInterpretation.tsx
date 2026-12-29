@@ -40,9 +40,13 @@ export function SxInterpretation() {
   const hasDetails = Boolean(card && (inspect || card.ambiguities.length > 0));
 
   return (
-    <section aria-label="What we understood" aria-live="polite" data-tour="card"
-      className="sx-in-fade relative z-20 shrink-0 border-b border-[var(--sx-line-subtle)] bg-[var(--sx-surface-alt)]">
-      <div className="flex h-10 items-center gap-3 px-4">
+    <section
+      aria-label="What we understood"
+      aria-live="polite"
+      data-tour="card"
+      className="sx-in-fade pointer-events-auto absolute left-1/2 top-3 z-[25] w-[min(760px,calc(100%-32px))] -translate-x-1/2 overflow-hidden rounded-xl border border-[var(--sx-hairline)] bg-[var(--sx-surface)]/92 shadow-xl backdrop-blur-md"
+    >
+      <div className="flex h-10 items-center gap-2.5 px-3.5">
         <span className="sx-label shrink-0">Answer</span>
         {status === "asking" && (
           <span className="flex min-w-0 flex-1 items-center gap-2 truncate text-[13px] text-[var(--sx-ink-muted)]">

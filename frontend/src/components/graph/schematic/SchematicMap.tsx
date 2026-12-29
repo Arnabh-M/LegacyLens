@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerE
 import type { GraphEdge, GraphNode, UnresolvedCall } from "../../../api/types";
 import { useGraph } from "../../../store/graph";
 import { useFlash } from "../../../store/flash";
-import { useLens } from "../../../store/lens";
+import { useDataFlow } from "../../dataflow/store";
 import { useSession } from "../../../store/session";
 import { useUiLayout } from "../../../store/uiLayout";
 import { LABELS, REL_TEXT, displayName } from "../../../theme/labels";
@@ -326,7 +326,7 @@ export function SchematicMap(p: SchematicMapProps) {
       {d.skipped > 0 && (
         <button
           type="button"
-          onClick={() => useLens.getState().setLens("lineage")}
+          onClick={() => useDataFlow.getState().openLineage()}
           className="pointer-events-auto absolute bottom-3 left-3 z-10 inline-flex items-center gap-1.5 rounded-md border border-[var(--sx-hairline)] bg-[var(--sx-surface)] px-2.5 py-1 text-[11.5px] text-[var(--sx-ink-muted)] shadow-sm transition-colors hover:border-[var(--sx-ink-muted)] hover:text-[var(--sx-ink)]"
           title={`${d.skipped} longer link${d.skipped === 1 ? "" : "s"} (across more than one column) ${d.skipped === 1 ? "is" : "are"} hidden from this drawing. Click to inspect in Data Flow.`}>
           <span><span className="sx-mono font-semibold text-[var(--sx-ink)]">{d.skipped}</span> longer link{d.skipped === 1 ? "" : "s"} hidden</span>

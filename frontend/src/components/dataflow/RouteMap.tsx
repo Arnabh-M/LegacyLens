@@ -20,13 +20,15 @@ const COL_TITLE = (c: number) => (c === 0 ? "VARIABLE" : c < 0 ? "COMES FROM" : 
  * deterministic columns, a ruler of signed hops, boxes with a tag band, wires labelled with the
  * operation and source line. Wheel zooms, drag pans, the corner buttons zoom and fit.
  */
-export function RouteMap({ trace, layout, pick, lit, onPick }: {
+export function RouteMap({ trace, layout, pick, lit, onPick, onPivot }: {
   trace: DfTrace;
   layout: DfLayout;
   pick: DfPick;
   /** Edge ids of the highlighted backend path, or null (nothing dimmed). */
   lit: Set<string> | null;
   onPick: (p: DfPick) => void;
+  /** Clicking a non-root variable box re-centers the trace on that variable. */
+  onPivot?: (id: string) => void;
 }) {
   const svgRef = useRef<SVGSVGElement>(null);
   const layer = useRef<SVGGElement>(null);
@@ -48,10 +50,16 @@ export function RouteMap({ trace, layout, pick, lit, onPick }: {
     const { width, height } = svg.getBoundingClientRect();
     if (!width || !height) return;
     const b = layout.bounds;
-    const pad = 32;
-    const k = Math.min(Math.max(Math.min((width - 2 * pad) / (b.x2 - b.x1), (height - 2 * pad) / (b.y2 - b.y1)), READABLE), 1.15);
-    const tall = (b.y2 - b.y1) * k > height - 2 * pad;
-    view.current = { k, x: width / 2 - ((b.x1 + b.x2) / 2) * k, y: tall ? pad - b.y1 * k : height / 2 - ((b.y1 + b.y2) / 2) * k };
+    const padX = 32;
+    const padTop = 76; // clear the floating variable-trace pill toolbar
+    const padBottom = 42;
+    const k = Math.min(Math.max(Math.min((width - 2 * padX) / (b.x2 - b.x1), (height - padTop - padBottom) / (b.y2 - b.y1)), READABLE), 1.15);
+    const tall = (b.y2 - b.y1) * k > height - padTop - padBottom;
+    view.current = {
+      k,
+      x: width / 2 - ((b.x1 + b.x2) / 2) * k,
+      y: tall ? padTop - b.y1 * k : padTop + (height - padTop - padBottom - (b.y2 - b.y1) * k) / 2 - b.y1 * k,
+    };
     apply(animate);
   };
   const fitRef = useRef(fit);
@@ -156,9 +164,13 @@ export function RouteMap({ trace, layout, pick, lit, onPick }: {
           {layout.boxes.map((b) => {
             const n = nodes.get(b.id);
             if (!n) return null;
+            const isRoot = b.id === rootId;
+            const pivot = !isRoot && onPivot ? () => onPivot(b.id) : undefined;
             return (
-              <VarBox key={b.id} b={b} n={n} root={b.id === rootId} multi={multi} picked={pickedNode === b.id}
-                dimmed={Boolean(litNodes && !litNodes.has(b.id))} onPick={() => onPick({ kind: "node", id: b.id })} />
+              <VarBox key={b.id} b={b} n={n} root={isRoot} multi={multi} picked={pickedNode === b.id}
+                dimmed={Boolean(litNodes && !litNodes.has(b.id))}
+                onPick={() => onPick({ kind: "node", id: b.id })}
+                onPivot={pivot} />
             );
           })}
         </g>
@@ -194,19 +206,20 @@ function Wire({ w, picked, dimmed, warn, onPick }: { w: DfWire; picked: boolean;
   );
 }
 
-function VarBox({ b, n, root, multi, picked, dimmed, onPick }: {
-  b: DfBox; n: DfVariable; root: boolean; multi: boolean; picked: boolean; dimmed: boolean; onPick: () => void;
+function VarBox({ b, n, root, multi, picked, dimmed, onPick, onPivot }: {
+  b: DfBox; n: DfVariable; root: boolean; multi: boolean; picked: boolean; dimmed: boolean; onPick: () => void; onPivot?: () => void;
 }) {
   const x = b.x - BOX_W / 2, y = b.y - BOX_H / 2;
   const line2 = multi ? n.program : n.pic ? `PIC ${n.pic}` : n.storage;
   const color = dirColor(b.col < 0 ? "up" : b.col > 0 ? "down" : "none");
   const select = (e: { stopPropagation: () => void }) => { e.stopPropagation(); onPick(); };
+  const pivot = onPivot ? (e: { stopPropagation: () => void }) => { e.stopPropagation(); onPivot(); } : undefined;
   return (
     <g data-df-hit data-sx-key={b.id} role="button" tabIndex={0} aria-pressed={picked} className="sx-in-fade"
-      aria-label={`${root ? "Traced variable" : "Variable"} ${n.name} in ${n.program}`}
+      aria-label={root ? `Traced variable ${n.name} in ${n.program}` : onPivot ? `Variable ${n.name} in ${n.program}. Click for details, double-click to pivot.` : `Variable ${n.name} in ${n.program}`}
       style={{ cursor: "pointer", opacity: dimmed ? 0.3 : 1, transition: "opacity 120ms", outline: "none" }}
-      onClick={select} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); select(e); } }}>
-      <title>{`${n.name} · ${n.program} · ${n.storage}${n.pic ? ` · PIC ${n.pic}` : ""}`}</title>
+      onClick={select} onDoubleClick={pivot} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); select(e); } }}>
+      <title>{`${n.name} · ${n.program} · ${n.storage}${n.pic ? ` · PIC ${n.pic}` : ""}${onPivot ? " · Double-click to pivot" : ""}`}</title>
       {root ? (
         <>
           <rect x={x} y={y} width={BOX_W} height={BOX_H} style={{ fill: "var(--sx-field-bg)" }} />

@@ -15,9 +15,14 @@ import { startImpact } from "../../impact/start";
 import { resolveSampleFieldId } from "../../lenses/sampleField";
 import { usePrDialog } from "../../pr/pr";
 import { HOME } from "../../role/home";
-import { DataFlowTab } from "../../dataflow/DataFlowTab";
-import { useDataFlow } from "../../dataflow/store";
+import { useDfAvailable } from "../../dataflow/api";
+import { DATA_FLOW_UI, defaultDfMode, useDataFlow, type DfMode } from "../../dataflow/store";
 import { useMenu } from "./SxTopBar";
+
+const DF_MODE_TIPS: Record<DfMode, string> = {
+  lineage: "Graph-level links across fields, programs, and data stores",
+  trace: "Statement-level static flow inside COBOL source",
+};
 
 const PRIMARY_TABS: { id: LensId; label: string; key: string }[] = [
   { id: "graph", label: "Architecture", key: "1" },
@@ -35,76 +40,110 @@ export function SxLensBar() {
   const lens = useLens((s) => s.lens);
   const setLens = useLens((s) => s.setLens);
   const role = useSession((s) => s.role) ?? "architect";
+  const showHints = useUiLayout((s) => s.showShortcutHints);
   const suggested = HOME[role].lens === "graph" ? HOME[role].suggested : null;
-  const flowOpen = useDataFlow((s) => s.open);
+  useDfAvailable(); // warm the static analysis availability check once per database
+  const dfModePick = useDataFlow((s) => s.mode);
+  const dfMode = dfModePick ?? defaultDfMode(role);
   const { open, setOpen, ref } = useMenu();
-  const activeMore = !flowOpen ? MORE_TABS.find((t) => t.id === lens) : undefined;
+  const activeMore = MORE_TABS.find((t) => t.id === lens);
 
   return (
-    <div className="flex h-11 shrink-0 items-end justify-between gap-4 border-b border-[var(--sx-line-subtle)] bg-[var(--sx-surface)] px-5" data-tour="lenses">
-      <div role="tablist" aria-label="Views" className="flex items-end gap-1">
-        {PRIMARY_TABS.map(({ id, label, key }) => {
-          const on = id === lens && !flowOpen;
-          return (
+    <div className="flex h-11 shrink-0 items-center justify-between gap-4 border-b border-[var(--sx-line-subtle)] bg-[var(--sx-surface)] px-5" data-tour="lenses">
+      <div className="flex h-full min-w-0 items-center gap-3">
+        <div role="tablist" aria-label="Views" className="flex h-full items-end gap-1">
+          {PRIMARY_TABS.map(({ id, label, key }) => {
+            const on = id === lens;
+            return (
+              <button
+                key={id}
+                type="button"
+                role="tab"
+                aria-selected={on}
+                aria-controls={on && id !== "graph" ? `lens-${id}` : undefined}
+                title={`${label} (${key})${id === suggested ? " · suggested for your role" : ""}`}
+                onClick={() => setLens(id)}
+                className={`border-b-2 px-3 pb-2.5 pt-2 text-[13px] transition-colors ${
+                  on
+                    ? "border-[var(--sx-brand)] font-semibold text-[var(--sx-ink)]"
+                    : "border-transparent font-medium text-[var(--sx-ink-muted)] hover:text-[var(--sx-ink)]"
+                }`}
+              >
+                {label}
+                {id === suggested && !on ? <span className="sx-mono ml-1 text-[11px]" aria-label="suggested for your role">·</span> : null}
+              </button>
+            );
+          })}
+          <div ref={ref} className="relative">
             <button
-              key={id}
               type="button"
-              role="tab"
-              aria-selected={on}
-              aria-controls={on && id !== "graph" ? `lens-${id}` : undefined}
-              title={`${label} (${key})${id === suggested ? " · suggested for your role" : ""}`}
-              onClick={() => setLens(id)}
-              className={`border-b-2 px-3 pb-2.5 pt-2 text-[13px] transition-colors ${
-                on
+              aria-haspopup="menu"
+              aria-expanded={open}
+              onClick={() => setOpen(!open)}
+              className={`inline-flex items-center gap-1 border-b-2 px-3 pb-2.5 pt-2 text-[13px] transition-colors ${
+                activeMore
                   ? "border-[var(--sx-brand)] font-semibold text-[var(--sx-ink)]"
                   : "border-transparent font-medium text-[var(--sx-ink-muted)] hover:text-[var(--sx-ink)]"
               }`}
             >
-              {label}
-              {id === suggested && !on ? <span className="sx-mono ml-1 text-[11px]" aria-label="suggested for your role">·</span> : null}
+              <span>{activeMore ? activeMore.short : "More"}</span>
+              <ChevronDown className="h-3.5 w-3.5" aria-hidden />
             </button>
-          );
-        })}
-        <DataFlowTab />
-
-        <div ref={ref} className="relative">
-          <button
-            type="button"
-            aria-haspopup="menu"
-            aria-expanded={open}
-            onClick={() => setOpen(!open)}
-            className={`inline-flex items-center gap-1 border-b-2 px-3 pb-2.5 pt-2 text-[13px] transition-colors ${
-              activeMore
-                ? "border-[var(--sx-brand)] font-semibold text-[var(--sx-ink)]"
-                : "border-transparent font-medium text-[var(--sx-ink-muted)] hover:text-[var(--sx-ink)]"
-            }`}
-          >
-            <span>{activeMore ? activeMore.short : "More"}</span>
-            <ChevronDown className="h-3.5 w-3.5" aria-hidden />
-          </button>
-          {open && (
-            <div role="menu" aria-label="More views" className="sx-menu left-0 top-10 w-52">
-              {MORE_TABS.map((t) => {
-                const on = t.id === lens;
-                return (
-                  <button
-                    key={t.id}
-                    type="button"
-                    role="menuitemradio"
-                    aria-checked={on}
-                    onClick={() => { setLens(t.id); setOpen(false); }}
-                    className={on ? "bg-[var(--sx-surface-alt)] font-semibold" : undefined}
-                  >
-                    <span className="flex-1">{t.label}</span>
-                    <kbd className="sx-mono text-[11px] text-[var(--sx-ink-muted)]">{t.key}</kbd>
-                  </button>
-                );
-              })}
-            </div>
-          )}
+            {open && (
+              <div role="menu" aria-label="More views" className="sx-menu left-0 top-10 w-52">
+                {MORE_TABS.map((t) => {
+                  const on = t.id === lens;
+                  return (
+                    <button
+                      key={t.id}
+                      type="button"
+                      role="menuitemradio"
+                      aria-checked={on}
+                      onClick={() => { setLens(t.id); setOpen(false); }}
+                      className={on ? "bg-[var(--sx-surface-alt)] font-semibold" : undefined}
+                    >
+                      <span className="flex-1">{t.label}</span>
+                      {showHints && <kbd className="sx-mono text-[11px] text-[var(--sx-ink-muted)]">{t.key}</kbd>}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
         </div>
+        {lens === "lineage" && DATA_FLOW_UI && (
+          <>
+            <span className="h-5 w-px shrink-0 bg-[var(--sx-line-subtle)]" aria-hidden />
+            <div role="tablist" aria-label="Data Flow mode" className="sx-seg shrink-0" data-brand>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={dfMode === "lineage"}
+                aria-pressed={dfMode === "lineage"}
+                title={DF_MODE_TIPS.lineage}
+                onClick={() => useDataFlow.getState().setMode("lineage")}
+                className="whitespace-nowrap !py-1 text-[12px]"
+              >
+                System Lineage
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={dfMode === "trace"}
+                aria-pressed={dfMode === "trace"}
+                title={DF_MODE_TIPS.trace}
+                onClick={() => useDataFlow.getState().setMode("trace")}
+                className="whitespace-nowrap !py-1 text-[12px]"
+              >
+                Variable Trace
+              </button>
+            </div>
+          </>
+        )}
       </div>
-      <Crumbs />
+      <div className="self-end">
+        <Crumbs />
+      </div>
     </div>
   );
 }
@@ -146,7 +185,6 @@ function Crumbs() {
 /** First-time user Quick-Start bar: centered floating glassmorphic starters on idle Architecture view. */
 export function QuickStartBar({ onDismiss }: { onDismiss: () => void }) {
   const nodes = useGraph((s) => s.view.nodes);
-  const setLens = useLens((s) => s.setLens);
   const [tracing, setTracing] = useState(false);
   const cardDemo = useMemo(() => isCardDemoGraph(nodes), [nodes]);
   const sampleField = cardDemo ? "ACCT-ID" : "CUST-ACCT-NO";
@@ -157,7 +195,7 @@ export function QuickStartBar({ onDismiss }: { onDismiss: () => void }) {
       const id = await resolveSampleFieldId();
       if (id) {
         await startImpact(id);
-        setLens("lineage");
+        useDataFlow.getState().openLineage();
       }
     } finally {
       setTracing(false);

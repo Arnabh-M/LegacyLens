@@ -192,10 +192,13 @@
 
 .sx-edge-tab[data-side="bottom"][data-open="false"]:is(:hover, :focus-visible) {
   padding-left: 14px;
-  padding-right: 14px;
-  transform: translateY(-4px);
+  padding-right: 18px;
+  transform: translate(-50%, -4px);
 }
-.sx-edge-tab[data-side="bottom"][data-open="false"]:is(:hover, :focus-visible) .sx-edge-label { margin-left: 6px; }
+.sx-edge-tab[data-side="bottom"][data-open="false"]:is(:hover, :focus-visible) .sx-edge-label {
+  max-width: min(560px, 78vw);
+  margin-left: 6px;
+}
 .sx-edge-tab[data-side="bottom"][data-open="false"]:is(:hover, :focus-visible) svg { transform: translateY(-1px) scale(1.08); }
 
 /* Expanded state: compact chevron-only nudge toward closing. */
