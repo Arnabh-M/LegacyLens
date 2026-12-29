@@ -24,6 +24,7 @@ import { useGraphActions } from "../../graph/useGraphActions";
 import { DataFlowExplorer } from "../../dataflow/DataFlowExplorer";
 import { DATA_FLOW_UI, defaultDfMode, useDataFlow } from "../../dataflow/store";
 import { LensView } from "../../lenses/LensView";
+import { SystemLineage } from "../../lenses/SystemLineage";
 import { ReportDialog } from "../../report/ExportMenu";
 import { OrphansAuditDialog } from "../../audit/OrphansAuditDialog";
 import { AnalyzePrDialog } from "../../pr/AnalyzePrDialog";
@@ -280,7 +281,7 @@ export default function SxWorkspace({ onSwitchDb, onHome }: WorkspaceProps) {
                     <div id="lens-lineage" role="tabpanel" aria-label="Data Flow" className="sx-in-fade absolute inset-0 z-[15] flex flex-col bg-[var(--sx-surface)]">
                       {flowOpen
                         ? <DataFlowExplorer actions={actions} embedded />
-                        : <LensView lens="lineage" box={NO_INSETS} hideHeader />}
+                        : <SystemLineage />}
                     </div>
                   )}
                   {lens !== "graph" && lens !== "lineage" && <div className="sx-in-fade absolute inset-0 z-[15]"><LensView lens={lens} box={NO_INSETS} /></div>}

@@ -45,7 +45,7 @@ function useSize<T extends HTMLElement>() {
 }
 
 /** Living Sankey data lineage: fields → programs (and columns) → tables → jobs. */
-export function LineageLens({ result }: { result: LensResult }) {
+export function LineageLens({ result, program }: { result: LensResult; program?: string }) {
   const theme = useSession((s) => s.theme);
   const selected = useGraph((s) => s.selected);
   const setLens = useLens((s) => s.setLens);
@@ -159,6 +159,14 @@ export function LineageLens({ result }: { result: LensResult }) {
     }
   };
 
+  if (flow.links.length === 0 && program) {
+    return (
+      <p className="p-6 text-[13px] text-muted">
+        <span className="font-mono font-semibold text-ink">{program}</span> has no tables, copybooks, jobs or screen actions linked to it, so there is no data flow to draw.
+      </p>
+    );
+  }
+
   if (flow.links.length === 0) {
     return (
       <div className="flex h-full items-center justify-center p-6">
@@ -247,14 +255,17 @@ export function LineageLens({ result }: { result: LensResult }) {
         onPointerDown={(e) => {
           if (e.button !== 0 || (e.target as HTMLElement).closest("button")) return;
           dragRef.current = { active: true, moved: false, sx: e.clientX, sy: e.clientY, ox: vp.x, oy: vp.y };
-          (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
         }}
         onPointerMove={(e) => {
           const d = dragRef.current;
           if (!d.active) return;
           const dx = e.clientX - d.sx;
           const dy = e.clientY - d.sy;
-          if (!d.moved && Math.hypot(dx, dy) > 4) d.moved = true;
+          if (!d.moved && Math.hypot(dx, dy) > 4) {
+            d.moved = true;
+            // Only a real drag takes the pointer: capturing on press would swallow node clicks.
+            e.currentTarget.setPointerCapture(e.pointerId);
+          }
           if (d.moved) setVp((prev) => ({ ...prev, x: d.ox + dx, y: d.oy + dy }));
         }}
         onPointerUp={(e) => {
